@@ -57,14 +57,14 @@ class AccesTests(TestCase):
     def test_joueur_ne_voit_pas_balles(self):
         p = joueur("Paul")
         self.client.force_login(p.user)
-        for url in ["/", "/joueurs/", "/commandes/1/", "/admin/", "/tennis/"]:
+        for url in ["/", "/balles/", "/balles/joueurs/", "/balles/commandes/1/", "/admin/", "/tennis/"]:
             r = self.client.get(url)
             self.assertRedirects(r, reverse("partenaires:accueil"), fetch_redirect_response=False, msg_prefix=url)
 
     def test_staff_garde_balles(self):
         p = joueur("Fabien", staff=True)
         self.client.force_login(p.user)
-        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(self.client.get("/balles/").status_code, 200)
         self.assertEqual(self.client.get(reverse("partenaires:accueil")).status_code, 200)
 
     def test_anonyme_renvoye_vers_connexion(self):

@@ -83,6 +83,6 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 LOGIN_URL = "/admin/login/"
-LOGIN_REDIRECT_URL = "/"
+LOGIN_REDIRECT_URL = "/balles/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
