@@ -1,7 +1,8 @@
 from django.shortcuts import redirect
 
 # Chemins ouverts aux joueurs du club qui ne sont pas « staff ».
-OUVERTS = ("/partenaires/", "/static/")
+# /tennis/ : chaque compte n'y voit que ses propres séances et raquettes.
+OUVERTS = ("/partenaires/", "/tennis/", "/static/")
 
 
 class AccesJoueursMiddleware:
@@ -9,7 +10,7 @@ class AccesJoueursMiddleware:
 
     Un compte connecté sans le statut « équipe » (is_staff) est renvoyé vers
     /partenaires/ s'il tente d'ouvrir Balles, ses commandes, ses commissions ou
-    toute autre partie du site.
+    l'admin. Le suivi tennis reste ouvert : les données y sont propres à chaque compte.
     """
 
     def __init__(self, get_response):

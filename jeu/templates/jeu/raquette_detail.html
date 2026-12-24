@@ -1,0 +1,43 @@
+{% extends "jeu/base.html" %}
+{% block titre %}{{ raquette }}{% endblock %}
+{% block contenu %}
+<h1>{{ raquette }}</h1>
+<p class="doux">
+  {% if raquette.poids %}{{ raquette.poids }} g · {% endif %}{% if raquette.tamis %}{{ raquette.tamis }} cm² · {% endif %}{% if raquette.plan_cordage %}{{ raquette.plan_cordage }} · {% endif %}
+  {{ nb_sessions }} séance{{ nb_sessions|pluralize }}, {{ total }} de jeu au total
+  {% if not raquette.active %} · <span class="badge">hors service</span>{% endif %}
+</p>
+{% if raquette.notes %}<p>{{ raquette.notes|linebreaksbr }}</p>{% endif %}
+<div class="actions" style="margin-bottom:14px">
+  <a class="btn" href="{% url 'tennis:cordage_creer' raquette.pk %}">+ Nouveau cordage</a>
+  <a class="btn sec" href="{% url 'tennis:raquette_modifier' raquette.pk %}">Modifier la raquette</a>
+</div>
+
+<h2>Historique des cordages</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Cordage</th><th>Tension</th><th>Pose</th><th>Fin</th><th class="num">Durée</th><th class="num">Jeu</th><th></th></tr></thead>
+  <tbody>
+  {% for c in cordages %}
+    <tr>
+      <td>{{ c.nom_complet }}{% if c.jauge %} <span class="doux">{{ c.jauge }}</span>{% endif %}</td>
+      <td>{{ c.tension }}</td>
+      <td>{{ c.date_pose|date:"d/m/Y" }}</td>
+      <td>{% if c.date_fin %}{{ c.date_fin|date:"d/m/Y" }} <span class="badge">{{ c.get_motif_fin_display }}</span>{% else %}<span class="badge recue">en place</span>{% endif %}</td>
+      <td class="num">{{ c.nb_jours }} j</td>
+      <td class="num">{{ c.heures_jeu }}</td>
+      <td><div class="actions">
+        {% if c.en_place %}
+        <form class="inline" method="post" action="{% url 'tennis:cordage_casse' c.pk %}" onsubmit="return confirm('Noter le cordage comme cassé aujourd\'hui ?')">
+          {% csrf_token %}<button class="btn danger petit">Cassé aujourd'hui</button>
+        </form>
+        {% endif %}
+        <a class="btn sec petit" href="{% url 'tennis:cordage_modifier' c.pk %}">Modifier</a>
+      </div></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="doux">Aucun cordage noté. Ajoutez celui qui est en place, avec sa date de pose.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="doux" style="font-size:.85rem">Le temps de jeu d'un cordage = les séances notées avec cette raquette entre sa pose et sa casse (ou la pose du suivant).</p>
+{% endblock %}

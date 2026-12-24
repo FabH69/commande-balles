@@ -57,9 +57,11 @@ class AccesTests(TestCase):
     def test_joueur_ne_voit_pas_balles(self):
         p = joueur("Paul")
         self.client.force_login(p.user)
-        for url in ["/", "/balles/", "/balles/joueurs/", "/balles/commandes/1/", "/admin/", "/tennis/"]:
+        for url in ["/", "/balles/", "/balles/joueurs/", "/balles/commandes/1/", "/admin/"]:
             r = self.client.get(url)
             self.assertRedirects(r, reverse("partenaires:accueil"), fetch_redirect_response=False, msg_prefix=url)
+        # Le suivi tennis reste accessible : chacun n'y voit que ses données.
+        self.assertEqual(self.client.get("/tennis/").status_code, 200)
 
     def test_staff_garde_balles(self):
         p = joueur("Fabien", staff=True)

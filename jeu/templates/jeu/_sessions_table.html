@@ -1,0 +1,19 @@
+<div class="table-wrap"><table>
+  <thead><tr><th>Date</th><th>Type</th><th class="num">Durée</th><th>Adversaire / tournoi</th><th>Score</th><th>Raquette</th></tr></thead>
+  <tbody>
+  {% for s in sessions %}
+    <tr>
+      <td><a href="{{ s.get_absolute_url }}">{{ s.date|date:"D d/m/y" }}</a></td>
+      <td>{{ s.libelle_type }}</td>
+      <td class="num">{{ s.duree_lisible }}</td>
+      <td>{% if s.adversaire %}{{ s.adversaire }}{% if s.classement_adversaire %} <span class="doux">({{ s.classement_adversaire }})</span>{% endif %}{% endif %}
+          {% if s.tournoi %}<div class="doux" style="font-size:.85rem">{{ s.tournoi }}</div>{% endif %}
+          {% if s.partenaire %}<div class="doux" style="font-size:.85rem">avec {{ s.partenaire }}</div>{% endif %}</td>
+      <td>{{ s.score }} {% if s.resultat %}<span class="badge {{ s.resultat }}">{{ s.get_resultat_display }}</span>{% endif %}</td>
+      <td class="doux">{{ s.raquette|default:"" }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="doux">Aucune séance pour l'instant.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>

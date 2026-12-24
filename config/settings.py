@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "partenaires",
     "django.contrib.humanize",
     "commandes",
+    "jeu",
 ]
 
 MIDDLEWARE = [

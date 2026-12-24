@@ -25,8 +25,9 @@ publient des annonces de parties et y trouvent des partenaires de leur niveau.
 ## Qui voit quoi
 
 - Les comptes des joueurs n'ont pas le statut « équipe » : ils ne voient **que**
-  `/partenaires/`. Toute autre adresse (commandes de balles, commissions, suivi tennis,
-  admin) les renvoie vers les annonces.
+  `/partenaires/` et `/tennis/`. Les commandes de balles, les commissions et l'admin
+  les renvoient vers les annonces. Dans le suivi tennis, chaque compte ne voit que ses
+  propres séances et raquettes : vos données restent privées.
 - Votre compte (« équipe » / superutilisateur) garde tout. La première fois que vous
   ouvrez `/partenaires/`, remplissez votre profil joueur.
 - Pour retirer un joueur : admin → *Joueurs* → décochez *Actif* (ou supprimez son

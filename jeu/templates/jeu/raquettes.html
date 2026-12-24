@@ -1,0 +1,27 @@
+{% extends "jeu/base.html" %}
+{% block titre %}Raquettes{% endblock %}
+{% block contenu %}
+<h1>Raquettes</h1>
+<div class="actions" style="margin-bottom:14px">
+  <a class="btn" href="{% url 'tennis:raquette_creer' %}">+ Raquette</a>
+  <a class="btn sec" href="{% url 'tennis:stats_cordages' %}">Stats cordages</a>
+</div>
+<div class="table-wrap"><table>
+  <thead><tr><th>Raquette</th><th>Plan</th><th>Cordage en place</th><th class="num">Jeu depuis la pose</th><th></th></tr></thead>
+  <tbody>
+  {% for r in raquettes %}
+    {% with c=r.cordage_actuel %}
+    <tr{% if not r.active %} class="doux"{% endif %}>
+      <td><a href="{{ r.get_absolute_url }}">{{ r }}</a>{% if not r.active %} <span class="badge">hors service</span>{% endif %}</td>
+      <td>{{ r.plan_cordage }}</td>
+      <td>{% if c %}{{ c.nom_complet }} · {{ c.tension }}<div class="doux" style="font-size:.85rem">posé le {{ c.date_pose|date:"d/m/Y" }}</div>{% else %}<span class="doux">—</span>{% endif %}</td>
+      <td class="num">{% if c %}{{ c.heures_jeu }}<div class="doux" style="font-size:.85rem">{{ c.nb_jours }} j</div>{% endif %}</td>
+      <td><a class="btn sec petit" href="{% url 'tennis:cordage_creer' r.pk %}">Nouveau cordage</a></td>
+    </tr>
+    {% endwith %}
+  {% empty %}
+    <tr><td colspan="5" class="doux">Aucune raquette.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}
