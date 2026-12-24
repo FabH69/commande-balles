@@ -35,10 +35,10 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py createsuperuser
-.venv/bin/python manage.py donnees_demo   # facultatif : données fictives
+.venv/bin/python manage.py demo_balles    # facultatif : données fictives
 .venv/bin/python manage.py runserver
 ```
 
-Puis ouvrir http://127.0.0.1:8000/ et se connecter avec le compte créé.
+Puis ouvrir http://127.0.0.1:8000/balles/ et se connecter avec le compte créé.
 
 Mise en ligne sur PythonAnywhere : voir [DEPLOIEMENT.md](DEPLOIEMENT.md).

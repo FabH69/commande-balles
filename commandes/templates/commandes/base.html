@@ -1,9 +1,15 @@
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ea481a">
+<link rel="icon" type="image/png" href="{% static 'commandes/icones/favicon.png' %}">
+<link rel="apple-touch-icon" href="{% static 'commandes/icones/apple-touch-icon.png' %}">
+<link rel="manifest" href="{% static 'commandes/manifest.json' %}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Balles">
 <title>{% block titre %}Commandes de balles{% endblock %}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,6 +36,7 @@
   .chiffre span { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; opacity:.9; }
   table { width:100%; border-collapse:collapse; background:#fff; }
   th, td { padding:9px 10px; border-bottom:1px solid var(--bord); text-align:left; vertical-align:middle; }
+  th.centre, td.centre { text-align:center; }
   th { font-size:.75rem; color:var(--doux); text-transform:uppercase; letter-spacing:.06em; }
   .table-wrap { overflow-x:auto; border:1px solid var(--bord); }
   .btn { display:inline-block; padding:9px 16px; border:1px solid var(--orange); background:var(--orange); color:#fff; text-decoration:none; font-family:inherit; font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; cursor:pointer; border-radius:0; }
@@ -43,7 +50,7 @@
   .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   form.inline { display:inline; margin:0; }
   .badge { display:inline-block; padding:3px 8px; font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; background:var(--gris); border:1px solid var(--bord); font-family:system-ui,sans-serif; vertical-align:middle; }
-  .badge.ouverte { background:#fff; border-color:var(--noir); }
+  .badge.ferme { background:#fff; border-color:var(--noir); }
   .badge.passee { background:#fde3d9; border-color:#f6b9a2; }
   .badge.recue { background:var(--orange); border-color:var(--orange); color:#fff; }
   .badge.terminee { background:var(--jaune); border-color:var(--jaune); }
@@ -55,7 +62,7 @@
   .champ input:focus, .champ select:focus, .champ textarea:focus, .ajout select:focus, .ajout input:focus { outline:2px solid var(--orange); outline-offset:-1px; }
   .champ .aide { color:var(--doux); font-size:.85rem; margin-top:3px; }
   .champ .erreur { color:var(--rouge); font-size:.9rem; }
-  .ajout { display:grid; grid-template-columns:2fr 1fr auto; gap:8px; align-items:end; }
+  .ajout { display:grid; grid-template-columns:2fr 2fr 1fr 1fr auto; gap:8px; align-items:end; }
   @media (max-width:600px) { .ajout { grid-template-columns:1fr 1fr; } .ajout .btn { grid-column:1 / -1; } }
   .doux { color:var(--doux); }
   .msg-texte { white-space:pre-wrap; background:var(--gris); border-left:3px solid var(--orange); padding:10px; margin:8px 0; font-size:.95rem; }
@@ -63,11 +70,13 @@
 </style>
 </head>
 <body>
+
 <header>
   <a class="logo" href="{% url 'balles:accueil' %}">Commandes <span>balles</span></a>
   {% if user.is_authenticated %}
     <a href="{% url 'balles:accueil' %}">Commandes</a>
     <a href="{% url 'balles:joueurs' %}">Joueurs</a>
+    <a href="{% url 'balles:articles' %}">Articles</a>
     {% url 'tennis:accueil' as url_tennis %}{% if url_tennis %}<a href="{{ url_tennis }}">Tennis</a>{% endif %}
     <a href="/admin/">Admin</a>
     <form class="inline" method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button>Déconnexion</button></form>
