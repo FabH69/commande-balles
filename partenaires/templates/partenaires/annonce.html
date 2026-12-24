@@ -1,0 +1,24 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}Partie du {{ a.date|date:"d/m" }} · Trouver un partenaire{% endblock %}
+{% block contenu %}
+<p><a href="{% url 'partenaires:accueil' %}">← Toutes les annonces</a></p>
+{% with moi=request.profil detail=True %}{% include "partenaires/_annonce.html" %}{% endwith %}
+{% if not a.annulee and not a.pourvue and not a.passee %}
+<section class="carte">
+  <h2 style="margin-top:0">Envoyer au groupe du club</h2>
+  <div class="msg-texte" id="wa-texte">{{ partage.texte }}</div>
+  <div class="actions">
+    <a class="btn wa" href="{{ partage.lien }}" target="_blank" rel="noopener">Ouvrir WhatsApp</a>
+    <button class="btn sec" type="button" id="copier">Copier le texte</button>
+  </div>
+  <p class="doux">WhatsApp s'ouvre avec le message prêt : choisis le groupe du club et envoie.</p>
+</section>
+<script>
+document.getElementById('copier').addEventListener('click', function () {
+  var b = this;
+  navigator.clipboard.writeText(document.getElementById('wa-texte').textContent)
+    .then(function () { b.textContent = 'Copié !'; }, function () { b.textContent = 'Copie impossible'; });
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}Joueurs · Trouver un partenaire{% endblock %}
+{% block contenu %}
+<h1>Joueurs pour toi</h1>
+<div class="filtres">
+  <a class="chip{% if proche %} actif{% endif %}" href="{{ url_proche }}">Proche de {{ request.profil.classement }}</a>
+  {% for c, actif, url in creneaux %}<a class="chip{% if actif %} actif{% endif %}" href="{{ url }}">{{ c }}</a>{% endfor %}
+</div>
+{% for j in joueurs %}
+<article class="carte">
+  <div class="joueur">
+    <div class="av" aria-hidden="true">{{ j.initiale }}</div>
+    <div class="info">
+      <b>{{ j.nom }}</b>
+      <span class="doux">{{ j.get_jeu_display }} · {{ j.get_format_display }}</span>
+      {% if j.communs %}<div class="commun">Libre comme toi : {{ j.communs|join:", " }}</div>{% elif j.creneaux %}<div class="doux">Dispo : {{ j.creneaux|join:", " }}</div>{% endif %}
+    </div>
+    <span class="niv">{{ j.classement }}</span>
+  </div>
+  <div class="actions"><a class="btn sec" href="{% url 'partenaires:publier' %}?pour={{ j.pk }}">Proposer une partie</a></div>
+</article>
+{% empty %}
+<div class="vide">Personne ne correspond. Enlève un filtre.</div>
+{% endfor %}
+<p class="doux">Les numéros restent cachés tant qu'une partie n'est pas calée.</p>
+{% endblock %}

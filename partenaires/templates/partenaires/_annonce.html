@@ -1,0 +1,41 @@
+{% load partenaires_extras %}
+<article class="carte{% if a.annulee or a.pourvue and not a|implique:moi %} grise{% endif %}">
+  <div class="tete">
+    <a class="quand" href="{% url 'partenaires:annonce' a.pk %}">{{ a.date|jour_relatif }} · {{ a.heure|time:"H\hi" }}<small>par {% if a.auteur_id == moi.pk %}toi{% else %}{{ a.auteur.nom }} ({{ a.auteur.classement }}){% endif %}</small></a>
+    <span class="niv">{{ a.niveau_min }} à {{ a.niveau_max }}</span>
+  </div>
+  <div class="tags">
+    <span class="tag o">{{ a.get_jeu_display }}</span><span class="tag">{{ a.get_format_display }}</span>
+    {% if a.annulee %}<span class="tag r">Annulée</span>{% elif a.pourvue %}<span class="tag">Pourvue</span>{% else %}<span class="tag">{{ a.places_libres }} place{{ a.places_libres|pluralize }} libre{{ a.places_libres|pluralize }}</span>{% endif %}
+  </div>
+  {% if a.note %}<p class="note">{{ a.note }}</p>{% endif %}
+  {% with ps=a.participations.all %}
+  {% if ps %}<div class="doux">Partant{{ ps|length|pluralize }} : {% for p in ps %}{% if p.joueur_id == moi.pk %}toi{% else %}{{ p.joueur.nom }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+  {% if not a.annulee %}
+    {% if a|implique:moi %}
+      {% if ps %}<div class="ok">
+        {% if a.auteur_id != moi.pk %}<div>{{ a.auteur.nom }} : <a href="tel:{{ a.auteur.tel_lien }}">{{ a.auteur.telephone }}</a></div>{% endif %}
+        {% for p in ps %}{% if p.joueur_id != moi.pk %}<div>{{ p.joueur.nom }} : <a href="tel:{{ p.joueur.tel_lien }}">{{ p.joueur.telephone }}</a></div>{% endif %}{% endfor %}
+      </div>{% endif %}
+    {% endif %}
+    {% if detail %}
+      <div class="actions">
+        {% if a.auteur_id == moi.pk %}
+          <form class="inline" method="post" action="{% url 'partenaires:annuler' a.pk %}">{% csrf_token %}<button class="btn sec">Annuler l'annonce</button></form>
+        {% elif a|participe:moi %}
+          <form class="inline" method="post" action="{% url 'partenaires:desister' a.pk %}">{% csrf_token %}<button class="btn sec">Me désister</button></form>
+        {% elif not a.pourvue %}
+          <form class="inline" method="post" action="{% url 'partenaires:partant' a.pk %}">{% csrf_token %}<button class="btn">Je suis partant</button></form>
+        {% endif %}
+      </div>
+    {% elif not a.pourvue and a.auteur_id != moi.pk and not a|implique:moi %}
+      <div class="actions">
+        <form class="inline" method="post" action="{% url 'partenaires:partant' a.pk %}">{% csrf_token %}<button class="btn">Je suis partant</button></form>
+        <a class="btn sec" href="{% url 'partenaires:annonce' a.pk %}">Détails</a>
+      </div>
+    {% elif a.auteur_id == moi.pk and not a.pourvue %}
+      <div class="actions"><a class="btn wa" href="{% url 'partenaires:annonce' a.pk %}">Partager sur WhatsApp</a></div>
+    {% endif %}
+  {% endif %}
+  {% endwith %}
+</article>

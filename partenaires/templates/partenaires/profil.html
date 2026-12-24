@@ -1,0 +1,10 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}Mon profil · Trouver un partenaire{% endblock %}
+{% block contenu %}
+<h1>{% if nouveau %}Mon profil joueur{% else %}Mon profil{% endif %}</h1>
+<form method="post" class="carte">{% csrf_token %}
+  {% for f in form %}{% include "partenaires/_champ.html" %}{% endfor %}
+  <button class="btn plein">Enregistrer</button>
+</form>
+<form method="post" action="{% url 'partenaires:deconnexion' %}">{% csrf_token %}<button class="btn sec plein">Se déconnecter</button></form>
+{% endblock %}

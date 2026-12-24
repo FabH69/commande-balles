@@ -1,0 +1,12 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}Connexion · Trouver un partenaire{% endblock %}
+{% block contenu %}
+<h1>Connexion</h1>
+<form method="post" class="carte">{% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="champ erreur" style="color:var(--rouge)">{{ e }}</p>{% endfor %}
+  {% for f in form %}{% include "partenaires/_champ.html" %}{% endfor %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn plein">Se connecter</button>
+</form>
+<p class="doux">Pas encore de compte ? Demande au club le lien d'inscription.</p>
+{% endblock %}

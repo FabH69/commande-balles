@@ -4,6 +4,7 @@ from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("partenaires/", include("partenaires.urls")),
     path("deconnexion/", auth_views.LogoutView.as_view(next_page="/"), name="deconnexion"),
     path("", include("commandes.urls")),
 ]

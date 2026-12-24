@@ -1,0 +1,10 @@
+{% extends "partenaires/base.html" %}
+{% block contenu %}
+<h1>Qui joue bientôt ?</h1>
+<div class="filtres">{% for k, t in filtres %}<a class="chip{% if filtre == k %} actif{% endif %}" href="?f={{ k }}">{{ t }}</a>{% endfor %}</div>
+{% with moi=request.profil %}
+{% for a in annonces %}{% include "partenaires/_annonce.html" %}{% empty %}
+<div class="vide">Aucune annonce ici pour l'instant.<br><br><a class="btn" href="{% url 'partenaires:publier' %}">Publier une annonce</a></div>
+{% endfor %}
+{% endwith %}
+{% endblock %}
