@@ -11,6 +11,23 @@ Petit site pour gérer les commandes groupées de balles :
   *Prévenir les joueurs* prépare un message personnalisé pour chacun (boutons WhatsApp,
   SMS, e-mail) et un récapitulatif à coller dans le groupe WhatsApp.
 
+## Suivi tennis (`/tennis/`)
+
+Une deuxième appli, indépendante des commandes, pour suivre son propre jeu :
+
+- **Séances** : date, durée, entraînement ou match, simple ou double, raquette utilisée.
+  Pour un match : tournoi, adversaire et son classement FFT, partenaire, score, résultat,
+  mon classement du moment.
+- **Raquettes** : marque, modèle, poids, tamis, plan de cordage.
+- **Cordages** : nom, jauge, tension (montants/travers), date de pose, date de casse.
+  Le temps de jeu d'un cordage est calculé à partir des séances jouées avec la raquette.
+  Bouton « Cassé aujourd'hui » ; poser un nouveau cordage clôt l'ancien.
+- **Stats** : graphique des heures de jeu par semaine, mois ou année (entraînement /
+  match simple / match double) et durée de vie moyenne de chaque cordage.
+
+Chaque compte ne voit que ses propres données. Données d'essai :
+`python manage.py donnees_demo_tennis <identifiant>`.
+
 ## Lancer en local
 
 ```

@@ -1,0 +1,38 @@
+{% extends "jeu/base.html" %}
+{% block titre %}Stats cordages{% endblock %}
+{% block contenu %}
+<h1>Durée de vie des cordages</h1>
+<div class="seg">
+  <a href="{% url 'tennis:stats' %}">Temps de jeu</a>
+  <a href="{% url 'tennis:stats_cordages' %}" class="actif">Cordages</a>
+</div>
+<h2>Par cordage</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Cordage</th><th class="num">Poses</th><th class="num">Casses</th><th class="num">Jeu moyen</th><th class="num">Jours en moyenne</th><th class="num">Record</th></tr></thead>
+  <tbody>
+  {% for r in resume %}
+    <tr><td>{{ r.nom }}</td><td class="num">{{ r.poses }}</td><td class="num">{{ r.casses }}</td><td class="num">{{ r.moy_heures }}</td><td class="num">{% if r.moy_jours is not None %}{{ r.moy_jours }} j{% else %}—{% endif %}</td><td class="num">{{ r.max_heures }}</td></tr>
+  {% empty %}
+    <tr><td colspan="6" class="doux">Aucun cordage noté.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="doux" style="font-size:.85rem">Les moyennes ne comptent que les cordages terminés (cassés ou remplacés).</p>
+
+<h2>Toutes les poses</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Raquette</th><th>Cordage</th><th>Pose</th><th>Fin</th><th class="num">Durée</th><th class="num">Jeu</th></tr></thead>
+  <tbody>
+  {% for c in cordages %}
+    <tr>
+      <td><a href="{{ c.raquette.get_absolute_url }}">{{ c.raquette }}</a></td>
+      <td>{{ c.nom_complet }} · {{ c.tension }}</td>
+      <td>{{ c.date_pose|date:"d/m/Y" }}</td>
+      <td>{% if c.date_fin %}{{ c.date_fin|date:"d/m/Y" }} <span class="badge">{{ c.get_motif_fin_display }}</span>{% else %}<span class="badge recue">en place</span>{% endif %}</td>
+      <td class="num">{{ c.nb_jours }} j</td>
+      <td class="num">{{ c.heures_jeu }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

@@ -1,0 +1,6 @@
+<div class="champ{% if radio %} choix{% endif %}">
+  <label for="{{ champ.id_for_label }}">{{ champ.label|capfirst }}</label>
+  {{ champ }}
+  {% if champ.help_text %}<div class="aide">{{ champ.help_text }}</div>{% endif %}
+  {% for e in champ.errors %}<div class="erreur">{{ e }}</div>{% endfor %}
+</div>

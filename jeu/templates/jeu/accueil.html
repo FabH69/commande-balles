@@ -1,0 +1,47 @@
+{% extends "jeu/base.html" %}
+{% block contenu %}
+<h1>Mon tennis</h1>
+<div class="chiffres">
+  <div class="chiffre"><b>{{ semaine }}</b><span>cette semaine</span></div>
+  <div class="chiffre"><b>{{ mois }}</b><span>ce mois-ci</span></div>
+  <div class="chiffre"><b>{{ annee }}</b><span>cette année</span></div>
+  <div class="chiffre" style="background:var(--noir)"><b>{{ victoires }} V · {{ defaites }} D</b><span>{{ nb_matchs }} match{{ nb_matchs|pluralize:"s" }} cette année</span></div>
+</div>
+<div class="actions" style="margin-bottom:8px">
+  <a class="btn" href="{% url 'tennis:session_creer' %}">+ Entraînement</a>
+  <a class="btn sec" href="{% url 'tennis:session_creer' %}?type=match">+ Match</a>
+  <a class="btn sec" href="{% url 'tennis:stats' %}">Graphiques</a>
+</div>
+
+<h2>Mes raquettes en service</h2>
+{% for r in raquettes %}
+  {% with c=r.cordage_actuel %}
+  <div class="carte raq">
+    <div>
+      <h3><a href="{{ r.get_absolute_url }}">{{ r }}</a></h3>
+      {% if c %}
+        <div>{{ c.nom_complet }} · {{ c.tension }} · posé le {{ c.date_pose|date:"d/m/Y" }}</div>
+        <div class="doux">{{ c.heures_jeu }} de jeu en {{ c.nb_jours }} jour{{ c.nb_jours|pluralize }}</div>
+      {% else %}
+        <div class="doux">Aucun cordage en place noté.</div>
+      {% endif %}
+    </div>
+    <div class="actions">
+      {% if c %}
+      <form class="inline" method="post" action="{% url 'tennis:cordage_casse' c.pk %}" onsubmit="return confirm('Noter le cordage comme cassé aujourd\'hui ?')">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+        <button class="btn danger petit">Cassé aujourd'hui</button>
+      </form>
+      {% endif %}
+      <a class="btn sec petit" href="{% url 'tennis:cordage_creer' r.pk %}">Nouveau cordage</a>
+    </div>
+  </div>
+  {% endwith %}
+{% empty %}
+  <p class="doux">Pas encore de raquette. <a href="{% url 'tennis:raquette_creer' %}">Ajouter ma raquette</a> pour suivre l'usure de ses cordages.</p>
+{% endfor %}
+
+<h2>Dernières séances</h2>
+{% include "jeu/_sessions_table.html" with sessions=dernieres %}
+<p><a href="{% url 'tennis:sessions' %}">Toutes les séances →</a></p>
+{% endblock %}
