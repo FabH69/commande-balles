@@ -8,6 +8,7 @@ admin.site.site_url = "/balles/"
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("partenaires/", include("partenaires.urls")),
     path("tennis/", include("jeu.urls")),
     # Même adresse que dans l'appli immo, pour garder les raccourcis du téléphone.
     path("balles/", include("commandes.urls")),

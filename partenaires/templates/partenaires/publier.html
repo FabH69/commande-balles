@@ -1,0 +1,15 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}Publier · Trouver un partenaire{% endblock %}
+{% block contenu %}
+<h1>Publier une annonce</h1>
+<form method="post" class="carte">{% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="deux">{% with f=form.date %}{% include "partenaires/_champ.html" %}{% endwith %}{% with f=form.heure %}{% include "partenaires/_champ.html" %}{% endwith %}</div>
+  {% with f=form.jeu %}{% include "partenaires/_champ.html" %}{% endwith %}
+  {% with f=form.format %}{% include "partenaires/_champ.html" %}{% endwith %}
+  <div class="deux">{% with f=form.niveau_min %}{% include "partenaires/_champ.html" %}{% endwith %}{% with f=form.niveau_max %}{% include "partenaires/_champ.html" %}{% endwith %}</div>
+  {% with f=form.note %}{% include "partenaires/_champ.html" %}{% endwith %}
+  <p class="doux">Un double cherche 3 joueurs, un simple 1 seul.</p>
+  <button class="btn plein">Publier</button>
+</form>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}Inscription · Trouver un partenaire{% endblock %}
+{% block contenu %}
+<h1>Rejoindre les joueurs du club</h1>
+<p>Publie ou réponds à des annonces pour trouver un partenaire de simple ou de double. Ton numéro n'est montré qu'aux joueurs avec qui tu cales une partie.</p>
+<form method="post" class="carte">{% csrf_token %}
+  {% for f in form %}{% include "partenaires/_champ.html" %}{% endfor %}
+  <button class="btn plein">Créer mon compte</button>
+</form>
+<p class="doux">Déjà inscrit ? <a href="{% url 'partenaires:connexion' %}">Se connecter</a></p>
+{% endblock %}

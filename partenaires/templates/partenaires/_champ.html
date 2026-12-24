@@ -1,0 +1,11 @@
+<div class="champ{% if f.field.widget.input_type == 'radio' or f.field.widget.allow_multiple_selected %} choix{% endif %}{% if f.field.widget.input_type == 'checkbox' and not f.field.widget.allow_multiple_selected %} case{% endif %}">
+  {% if f.field.widget.input_type == 'checkbox' and not f.field.widget.allow_multiple_selected %}
+    <label>{{ f }} {{ f.label }}</label>
+  {% elif f.field.widget.input_type == 'radio' or f.field.widget.allow_multiple_selected %}
+    <span class="etiquette">{{ f.label }}</span>{{ f }}
+  {% else %}
+    <label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+  {% endif %}
+  {% if f.help_text %}<div class="aide">{{ f.help_text }}</div>{% endif %}
+  {% for e in f.errors %}<div class="erreur">{{ e }}</div>{% endfor %}
+</div>
