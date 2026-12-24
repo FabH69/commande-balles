@@ -1,0 +1,71 @@
+{% extends "jeu/base.html" %}
+{% block titre %}{{ titre }}{% endblock %}
+{% block bouton_ajout %}{% endblock %}
+{% block contenu %}
+<h1>{{ titre }}</h1>
+<form method="post" class="carte" id="form-seance">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="grille2">
+    {% include "jeu/_champ.html" with champ=form.date %}
+    {% include "jeu/_champ.html" with champ=form.duree %}
+  </div>
+  <div class="actions doux" style="margin:-6px 0 14px;font-size:.85rem">Durée rapide :
+    <button type="button" class="btn sec petit" data-duree="60">1 h</button>
+    <button type="button" class="btn sec petit" data-duree="90">1 h 30</button>
+    <button type="button" class="btn sec petit" data-duree="120">2 h</button>
+    <button type="button" class="btn sec petit" data-duree="150">2 h 30</button>
+  </div>
+  <div class="grille2">
+    {% include "jeu/_champ.html" with champ=form.type radio=1 %}
+    {% include "jeu/_champ.html" with champ=form.format radio=1 %}
+  </div>
+  {% include "jeu/_champ.html" with champ=form.raquette %}
+
+  <div class="bloc-match" id="bloc-match">
+    {% include "jeu/_champ.html" with champ=form.tournoi %}
+    <div class="grille2">
+      {% include "jeu/_champ.html" with champ=form.adversaire %}
+      {% include "jeu/_champ.html" with champ=form.classement_adversaire %}
+    </div>
+    <div class="grille2">
+      {% include "jeu/_champ.html" with champ=form.score %}
+      {% include "jeu/_champ.html" with champ=form.resultat %}
+    </div>
+  </div>
+  <div class="grille2">
+    <div id="bloc-partenaire">{% include "jeu/_champ.html" with champ=form.partenaire %}</div>
+    {% include "jeu/_champ.html" with champ=form.mon_classement %}
+  </div>
+  <div class="grille2">
+    {% include "jeu/_champ.html" with champ=form.surface %}
+    {% include "jeu/_champ.html" with champ=form.lieu %}
+  </div>
+  {% include "jeu/_champ.html" with champ=form.notes %}
+  <div class="actions">
+    <button class="btn">Enregistrer</button>
+    <a class="btn sec" href="{% url 'tennis:accueil' %}">Annuler</a>
+  </div>
+</form>
+{% if session %}
+<form method="post" action="{% url 'tennis:session_supprimer' session.pk %}" onsubmit="return confirm('Supprimer cette séance ?')">
+  {% csrf_token %}<button class="btn danger petit">Supprimer la séance</button>
+</form>
+{% endif %}
+<script>
+(function () {
+  var f = document.getElementById("form-seance");
+  function maj() {
+    var type = (f.querySelector("input[name=type]:checked") || {}).value;
+    var format = (f.querySelector("input[name=format]:checked") || {}).value;
+    document.getElementById("bloc-match").style.display = type === "match" ? "" : "none";
+    document.getElementById("bloc-partenaire").style.display = format === "double" ? "" : "none";
+  }
+  f.addEventListener("change", maj);
+  maj();
+  f.querySelectorAll("[data-duree]").forEach(function (b) {
+    b.addEventListener("click", function () { f.elements.duree.value = b.dataset.duree; });
+  });
+})();
+</script>
+{% endblock %}

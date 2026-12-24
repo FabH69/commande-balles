@@ -1,0 +1,89 @@
+{% extends "jeu/base.html" %}
+{% load static %}
+{% block titre %}Statistiques{% endblock %}
+{% block contenu %}
+<h1>Temps de jeu</h1>
+<div class="seg">
+  <a href="{% url 'tennis:stats' %}" class="actif">Temps de jeu</a>
+  <a href="{% url 'tennis:stats_cordages' %}">Cordages</a>
+</div>
+<div class="seg">
+  <a href="?periode=semaine" class="{% if choix == 'semaine' %}actif{% endif %}">Par semaine</a>
+  <a href="?periode=mois" class="{% if choix == 'mois' %}actif{% endif %}">Par mois</a>
+  <a href="?periode=annee" class="{% if choix == 'annee' %}actif{% endif %}">Par année</a>
+</div>
+<div class="chiffres">
+  <div class="chiffre"><b>{{ total }}</b><span>sur la période affichée</span></div>
+  <div class="chiffre" style="background:var(--noir)"><b>{{ moyenne }}</b><span>en moyenne par {{ unite }}</span></div>
+</div>
+
+<div class="carte">
+  <div class="legende" id="legende"></div>
+  <div class="graph"><canvas id="graphique" aria-label="Heures de jeu par {{ unite }}" role="img"></canvas></div>
+  {% if vide %}<p class="doux">Aucune séance sur cette période.</p>{% endif %}
+</div>
+
+<h2>Détail</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Période</th>{% for c, nom in categories %}<th class="num">{{ nom }}</th>{% endfor %}<th class="num">Total</th></tr></thead>
+  <tbody>
+  {% for l in lignes %}
+    <tr><td>{{ l.libelle }}</td>{% for v in l.valeurs %}<td class="num">{{ v }}</td>{% endfor %}<td class="num"><b>{{ l.total }}</b></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<script src="{% static 'jeu/chart.umd.min.js' %}"></script>
+<script>
+(function () {
+  var d = {{ donnees|safe }};
+  // Couleurs validées (lisibles pour les daltoniens) : orange Pickblitz, bleu, ambre.
+  var couleurs = { entrainement: "#ea481a", simple: "#257de0", double: "#f2a600" };
+  var legende = document.getElementById("legende");
+  d.series.forEach(function (s) {
+    legende.insertAdjacentHTML("beforeend", '<span><i style="background:' + couleurs[s.cle] + '"></i>' + s.nom + "</span>");
+  });
+  function hm(h) {
+    var m = Math.round(h * 60), hh = Math.floor(m / 60), mm = m % 60;
+    return hh ? hh + " h" + (mm ? " " + String(mm).padStart(2, "0") : "") : mm + " min";
+  }
+  new Chart(document.getElementById("graphique"), {
+    type: "bar",
+    data: {
+      labels: d.labels,
+      datasets: d.series.map(function (s) {
+        return {
+          label: s.nom, data: s.heures, backgroundColor: couleurs[s.cle],
+          borderColor: "#ffffff", borderWidth: { top: 2 }, borderSkipped: "bottom",
+          borderRadius: 2, maxBarThickness: 36,
+        };
+      }),
+    },
+    options: {
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: function (c) { return c.raw ? " " + c.dataset.label + " : " + hm(c.raw) : null; },
+            footer: function (items) {
+              var t = items.reduce(function (a, i) { return a + i.raw; }, 0);
+              return "Total : " + hm(t);
+            },
+          },
+        },
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { color: "#6b6b6b" } },
+        y: {
+          stacked: true, beginAtZero: true, border: { display: false },
+          grid: { color: "#eeeeee" },
+          ticks: { color: "#6b6b6b", callback: function (v) { return v + " h"; }, precision: 0 },
+        },
+      },
+    },
+  });
+})();
+</script>
+{% endblock %}

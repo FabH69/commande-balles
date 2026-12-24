@@ -1,0 +1,14 @@
+{% extends "jeu/base.html" %}
+{% block titre %}Séances{% endblock %}
+{% block contenu %}
+<h1>Séances</h1>
+<div class="seg">
+  <a href="?" class="{% if not filtre %}actif{% endif %}">Tout</a>
+  <a href="?type=entrainement" class="{% if filtre == 'entrainement' %}actif{% endif %}">Entraînements</a>
+  <a href="?type=match" class="{% if filtre == 'match' %}actif{% endif %}">Matchs</a>
+  <a href="?type=simple" class="{% if filtre == 'simple' %}actif{% endif %}">Simple</a>
+  <a href="?type=double" class="{% if filtre == 'double' %}actif{% endif %}">Double</a>
+</div>
+<p class="doux">{{ nb }} séance{{ nb|pluralize }} · {{ total }} au total</p>
+{% include "jeu/_sessions_table.html" %}
+{% endblock %}

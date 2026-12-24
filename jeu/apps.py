@@ -1,0 +1,7 @@
+from django.apps import AppConfig
+
+
+class JeuConfig(AppConfig):
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "jeu"
+    verbose_name = "Suivi tennis (temps de jeu, raquettes, cordages)"

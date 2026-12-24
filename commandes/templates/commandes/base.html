@@ -77,6 +77,7 @@
     <a href="{% url 'balles:accueil' %}">Commandes</a>
     <a href="{% url 'balles:joueurs' %}">Joueurs</a>
     <a href="{% url 'balles:articles' %}">Articles</a>
+    {% url 'tennis:accueil' as url_tennis %}{% if url_tennis %}<a href="{{ url_tennis }}">Tennis</a>{% endif %}
     <a href="/admin/">Admin</a>
     <form class="inline" method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button>Déconnexion</button></form>
   {% endif %}
