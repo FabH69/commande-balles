@@ -1,7 +1,8 @@
 #!/bin/bash
 # Installe ou met à jour l'appli Balles seule sur PythonAnywhere. Depuis une console Bash :
 #     bash ~/commande-balles/deploiement/installer_pythonanywhere.sh
-# Si le fichier ~/balles-export.json existe et que la base est vide, ses données sont reprises.
+# Si le fichier ~/balles-export.json existe et que la base est vide, ses données sont reprises une seule fois
+# (le fichier est ensuite renommé). Une base qui contient des données n'est jamais écrasée.
 set -e
 PYTHON="${PYTHON:-python3.12}"
 APPLI="$HOME/commande-balles"
@@ -26,6 +27,10 @@ echo "2/4 Base de données…"
 VIDE=$("$VENV/bin/python" manage.py shell -c "from commandes.models import Joueur, Commande; print(int(not Joueur.objects.exists() and not Commande.objects.exists()))")
 if [ -f "$EXPORT" ] && [ "$VIDE" = "1" ]; then
   "$VENV/bin/python" manage.py loaddata "$EXPORT"
+  # Renommé après la reprise : un nouveau lancement du script ne le recharge jamais.
+  mv "$EXPORT" "$EXPORT.importe-$(date +%Y%m%d-%H%M%S)"
+elif [ -f "$EXPORT" ]; then
+  echo "    $EXPORT ignoré : la base contient déjà des données (elles ne sont pas écrasées)."
 fi
 "$VENV/bin/python" manage.py shell -c "from commandes.models import *; print(f'    {Joueur.objects.count()} joueurs, {Article.objects.count()} articles, {Commande.objects.count()} commandes, {Ligne.objects.count()} lignes')"
 
