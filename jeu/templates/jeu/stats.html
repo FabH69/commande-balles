@@ -37,8 +37,8 @@
 <script>
 (function () {
   var d = {{ donnees|safe }};
-  // Couleurs validées (lisibles pour les daltoniens) : orange Pickblitz, bleu, ambre.
-  var couleurs = { entrainement: "#ea481a", simple: "#257de0", double: "#f2a600" };
+  // Couleurs lisibles pour les daltoniens : bleu marine du club, bleu ciel, ambre.
+  var couleurs = { entrainement: "#2a3b7f", simple: "#4aa3f0", double: "#f2a600" };
   var legende = document.getElementById("legende");
   d.series.forEach(function (s) {
     legende.insertAdjacentHTML("beforeend", '<span><i style="background:' + couleurs[s.cle] + '"></i>' + s.nom + "</span>");
