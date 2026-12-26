@@ -1,0 +1,14 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}Bloquer {{ lui.nom }} · Trouver un partenaire{% endblock %}
+{% block contenu %}
+<p><a href="{% url 'partenaires:conversation' lui.pk %}">← Retour</a></p>
+<h1>Bloquer {{ lui.nom }} ?</h1>
+<div class="carte">
+  <p style="margin-top:0">{{ lui.nom }} ne pourra plus t'écrire, et tu ne pourras plus lui écrire. Aucun message ne l'en avertit. Tu pourras le débloquer à tout moment depuis la conversation.</p>
+  <form method="post" class="actions">{% csrf_token %}
+    <button class="btn">Bloquer</button>
+    <a class="btn sec" href="{% url 'partenaires:conversation' lui.pk %}">Annuler</a>
+  </form>
+</div>
+<p class="doux">Un problème plus grave ? <a href="{% url 'partenaires:signaler' lui.pk %}">Signale-le au club</a>.</p>
+{% endblock %}

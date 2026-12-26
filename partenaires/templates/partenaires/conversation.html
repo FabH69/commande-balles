@@ -20,7 +20,8 @@
   <div class="erreur" id="erreur" role="alert" style="color:var(--rouge)"></div>
 {% endif %}
 <div class="liens-bas">
-  <form class="inline" method="post" action="{% url 'partenaires:bloquer' lui.pk %}">{% csrf_token %}<button>{% if je_bloque %}Débloquer{% else %}Bloquer{% endif %} {{ lui.nom }}</button></form>
+  {% if je_bloque %}<form class="inline" method="post" action="{% url 'partenaires:bloquer' lui.pk %}">{% csrf_token %}<button>Débloquer {{ lui.nom }}</button></form>
+  {% else %}<a href="{% url 'partenaires:bloquer' lui.pk %}">Bloquer {{ lui.nom }}</a>{% endif %}
   <a href="{% url 'partenaires:signaler' lui.pk %}">Signaler au club</a>
 </div>
 {% endblock %}

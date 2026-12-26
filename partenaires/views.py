@@ -330,20 +330,24 @@ def nouveaux(request, pk):
     return JsonResponse({"messages": [_json_message(m, moi) for m in arrives]})
 
 
-@require_POST
 @joueur_requis
 def bloquer(request, pk):
+    """GET : écran de confirmation (Bloquer / Annuler). POST : bloque, ou débloque s'il l'était."""
     moi = request.profil
     lui = get_object_or_404(Profil, pk=pk)
     if lui.pk == moi.pk:
         return redirect("partenaires:messagerie")
     existant = Blocage.objects.filter(par=moi, bloque=lui)
+    if request.method != "POST":
+        if existant.exists():
+            return redirect("partenaires:conversation", pk=lui.pk)
+        return render(request, "partenaires/bloquer.html", {"lui": lui})
     if existant.exists():
         existant.delete()
         messages.info(request, f"{lui.nom} est débloqué.")
     else:
         Blocage.objects.create(par=moi, bloque=lui)
-        messages.info(request, f"{lui.nom} est bloqué : il ne peut plus t'écrire.")
+        messages.info(request, f"{lui.nom} est bloqué : plus aucun message entre vous.")
     return redirect("partenaires:conversation", pk=lui.pk)
 
 
