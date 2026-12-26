@@ -105,11 +105,46 @@
   .etapes { margin:8px 0 0; padding-left:20px; }
   .etapes li { margin-bottom:4px; }
   nav.bas .plus i { background:var(--bleu); color:#fff; border-radius:50%; width:34px; height:34px; display:grid; place-items:center; margin:-4px 0 -4px; }
+  /* Déco tennis (26/12) : fond « court dur » avec ses lignes blanches, en-tête avec un filet, balle dans le logo */
+  body { background:var(--bleu); }
+  body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.3; background:
+    linear-gradient(#fff,#fff) 50% 0/2px 100% no-repeat,
+    linear-gradient(#fff,#fff) 22px 0/2px 100% no-repeat,
+    linear-gradient(#fff,#fff) calc(100% - 22px) 0/2px 100% no-repeat,
+    linear-gradient(#fff,#fff) 0 300px/100% 2px no-repeat; }
+  header { background-color:var(--bleu); border-bottom:0; padding-bottom:20px;
+    background-image:linear-gradient(transparent calc(100% - 14px),#fff calc(100% - 14px),#fff calc(100% - 12px),transparent calc(100% - 12px)),
+      repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 1px,transparent 1px 7px),
+      repeating-linear-gradient(0deg,rgba(255,255,255,.55) 0 1px,transparent 1px 7px);
+    background-size:100% 100%,100% 12px,100% 12px; background-position:0 0,0 100%,0 100%; background-repeat:no-repeat; }
+  .logo, .logo span { color:#fff; }
+  .logo { display:flex; align-items:center; gap:6px; }
+  .logo svg { width:26px; height:26px; flex:none; }
+  .moi { color:#c9cfe6; } .moi b { color:#fff; }
+  header .lien { color:var(--citron); white-space:nowrap; }
+  :focus-visible { outline-color:var(--citron); }
+  .carte :focus-visible { outline-color:var(--bleu); }
+  h1 { color:#fff; border-left:6px solid var(--citron); padding-left:10px; }
+  main > p, main > .doux, main > .vide, .liens-bas a, .liens-bas button, main > .joueur b { color:#fff; }
+  main > .doux, main > .joueur .doux { color:#d3d8ec; }
+  main > p a, main > .doux a, main > .vide a { color:var(--citron); }
+  .chip { background:transparent; color:#fff; border-color:rgba(255,255,255,.55); }
+  .chip.actif { background:var(--citron); color:var(--bleu-fonce); border-color:var(--citron); }
+  .carte { border:0; border-top:3px solid #fff; outline:2px solid rgba(255,255,255,.9); outline-offset:3px; margin-bottom:18px; position:relative; }
+  .carte::after { content:""; position:absolute; left:50%; top:-3px; width:2px; height:10px; background:var(--bleu); }
+  .niv { border-radius:12px; }
+  main > .joueur .av { box-shadow:0 0 0 2px #fff; }
+  .bulle.moi { background:var(--citron); border-color:var(--citron); color:var(--bleu-fonce); }
+  .ecrire { background:var(--bleu); }
+  .ecrire .btn { background:var(--citron); border-color:var(--citron); color:var(--bleu-fonce); }
+  .moi b { white-space:nowrap; }
+  @media (max-width:400px) { header { gap:10px; } .logo { font-size:1.3rem; } }
+  #erreur { color:#ffb4a8 !important; }
 </style>
 </head>
 <body>
 <header>
-  <a class="logo" href="{% url 'partenaires:accueil' %}">Partenaire <span>club</span></a>
+  <a class="logo" href="{% url 'partenaires:accueil' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e2ed6c"/><path d="M4.5 5.5c3.2 2.6 3.2 10.4 0 13M19.5 5.5c-3.2 2.6-3.2 10.4 0 13" fill="none" stroke="#fff" stroke-width="1.6"/></svg>Partenaire <span>club</span></a>
   {% if user.is_authenticated %}
     <a class="lien" href="{% url 'tennis:accueil' %}">Mon suivi</a>
     {% if user.is_staff %}<a class="lien" href="/admin/partenaires/">Gérer</a>{% endif %}
