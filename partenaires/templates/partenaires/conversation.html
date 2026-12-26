@@ -14,6 +14,8 @@
   <div class="ok">{{ interdit }}</div>
 {% else %}
   <form method="post" class="ecrire" id="ecrire">{% csrf_token %}
+    <div class="emojis" id="emojis" role="dialog" aria-label="Émoticônes" hidden></div>
+    <button type="button" class="btn-emo" id="btn-emo" aria-expanded="false" aria-controls="emojis" aria-label="Émoticônes" title="Émoticônes">😊</button>
     <textarea name="texte" id="texte" maxlength="1000" rows="1" required placeholder="Ton message…" aria-label="Ton message"></textarea>
     <button class="btn">Envoyer</button>
   </form>
@@ -26,6 +28,50 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<style>
+  .btn-emo { flex:none; width:44px; min-height:44px; border:1px solid #bdbdbd; background:#fff; font-size:1.35rem; line-height:1; cursor:pointer; border-radius:0; padding:0; }
+  .btn-emo[aria-expanded="true"] { background:var(--citron); border-color:var(--citron); }
+  .ecrire { flex-wrap:wrap; }
+  .emojis { flex:1 0 100%; order:-1; background:#fff; border:1px solid var(--bord); padding:6px 10px 10px; max-height:38vh; overflow-y:auto; color:var(--noir); }
+  .emo-titre { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--doux); margin:4px 0; font-weight:600; }
+  .emo-grille { display:grid; grid-template-columns:repeat(auto-fill, minmax(42px, 1fr)); }
+  .emo-grille button { background:none; border:0; font-size:1.55rem; line-height:1; min-height:44px; cursor:pointer; padding:0; border-radius:6px; }
+  .emo-grille button:hover, .emo-grille button:focus-visible { background:var(--gris); }
+</style>
+<script>
+// Émoticônes : smileys et accessoires de tennis, insérés à l'endroit du curseur.
+(function () {
+  var panneau = document.getElementById('emojis'), bouton = document.getElementById('btn-emo'), zone = document.getElementById('texte');
+  if (!panneau) return;
+  var GROUPES = [
+    ['Smileys', ['😀','😂','😊','😉','😍','😎','🤩','🤔','😅','😬','😴','😢','😡','🥵','🥶','🤕']],
+    ['Tennis', ['🎾','🏆','🥇','🥈','🥉','🏅','👟','🧢','🎒','🧦','🩹','🧴','💧','🥤','🍌','🎯']],
+    ['Gestes', ['👍','👎','👏','🙌','🤝','🙏','💪','✌️','👌','👋','🔥','💯','✅','❌','❓','❗']],
+    ['Rendez-vous', ['📅','⏰','⌛','📍','🚗','🚲','☀️','⛅','🌧️','💨','❄️','🌙','🍻','☕','🎉','📣']]
+  ];
+  GROUPES.forEach(function (g) {
+    var t = document.createElement('div'); t.className = 'emo-titre'; t.textContent = g[0]; panneau.appendChild(t);
+    var grille = document.createElement('div'); grille.className = 'emo-grille';
+    g[1].forEach(function (e) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.setAttribute('aria-label', e);
+      b.addEventListener('click', function () {
+        var debut = zone.selectionStart == null ? zone.value.length : zone.selectionStart, fin = zone.selectionEnd == null ? debut : zone.selectionEnd;
+        if (zone.value.length - (fin - debut) + e.length > zone.maxLength) return;
+        zone.value = zone.value.slice(0, debut) + e + zone.value.slice(fin);
+        zone.selectionStart = zone.selectionEnd = debut + e.length;
+        zone.dispatchEvent(new Event('input'));
+      });
+      grille.appendChild(b);
+    });
+    panneau.appendChild(grille);
+  });
+  function ouvrir(oui) { panneau.hidden = !oui; bouton.setAttribute('aria-expanded', oui ? 'true' : 'false'); }
+  bouton.addEventListener('click', function () { ouvrir(panneau.hidden); });
+  document.addEventListener('click', function (e) { if (!panneau.hidden && !panneau.contains(e.target) && e.target !== bouton && e.target !== zone) ouvrir(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panneau.hidden) { ouvrir(false); bouton.focus(); } });
+  document.getElementById('ecrire').addEventListener('submit', function () { ouvrir(false); });
+})();
+</script>
 <script>
 (function () {
   var fil = document.getElementById('fil'), form = document.getElementById('ecrire');
