@@ -15,7 +15,8 @@ EXPORT="$HOME/balles-export.json"
 cd "$APPLI"
 echo "1/4 Bibliothèques…"
 [ -d "$VENV" ] || $PYTHON -m venv "$VENV"
-"$VENV/bin/pip" install -q -r requirements.txt
+# --no-cache-dir : le compte gratuit a peu de place disque (le cache de pip le remplit vite).
+"$VENV/bin/pip" install -q --no-cache-dir -r requirements.txt
 
 [ -f "$SECRET" ] || "$VENV/bin/python" -c "import secrets; print(secrets.token_urlsafe(50))" > "$SECRET"
 chmod 600 "$SECRET"

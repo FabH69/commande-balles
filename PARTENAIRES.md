@@ -50,7 +50,7 @@ publient des annonces de parties et y trouvent des partenaires de leur niveau.
 ## Mise à jour du site
 
 Après `git pull`, relancez `bash deploiement/installer_pythonanywhere.sh` puis *Reload*
-dans l'onglet Web. Le script installe la bibliothèque des notifications (pywebpush) et
+dans l'onglet Web. Le script installe la bibliothèque des notifications (cryptography, sans cache pip) et
 crée une seule fois la clé des notifications (`.vapid-prive.pem`, hors du dépôt, à ne
 pas supprimer : sinon chaque joueur doit réactiver les notifications).
 

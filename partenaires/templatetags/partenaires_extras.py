@@ -47,4 +47,7 @@ def cle_push():
     """Clé publique VAPID du site, pour abonner le téléphone aux notifications."""
     from ..push import cle_publique
 
-    return cle_publique()
+    try:
+        return cle_publique()
+    except ImportError:  # bibliothèque des notifications pas encore installée : la page reste utilisable
+        return ""
