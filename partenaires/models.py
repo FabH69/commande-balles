@@ -2,6 +2,7 @@ import secrets
 from datetime import datetime
 
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 
@@ -34,7 +35,20 @@ class Invitation(models.Model):
     """Lien d'inscription donné par le club. Sans lien valide, pas d'inscription."""
 
     libelle = models.CharField("libellé", max_length=80, default="Lien du club")
-    code = models.CharField(max_length=40, unique=True, default=nouveau_code)
+    code = models.CharField(
+        "mot du lien",
+        max_length=40,
+        unique=True,
+        default=nouveau_code,
+        validators=[
+            RegexValidator(
+                r"^[A-Za-z0-9_-]{4,}$",
+                "Au moins 4 caractères : lettres sans accent, chiffres, tirets.",
+            )
+        ],
+        help_text="Fin de l'adresse du lien. Vous pouvez mettre un mot à vous (ex. grezieu-2027). "
+        "Attention : un mot facile à deviner permet à n'importe qui de s'inscrire.",
+    )
     active = models.BooleanField(default=True, help_text="Décochez pour fermer les inscriptions par ce lien.")
     cree_le = models.DateTimeField(auto_now_add=True)
 
