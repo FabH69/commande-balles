@@ -7,6 +7,16 @@ from django.utils import timezone
 from .models import CRENEAUX, Annonce, Profil, Signalement, rang
 
 
+def normaliser_telephone(valeur):
+    """Portable français : 10 chiffres commençant par 06 ou 07. Espaces, points, tirets et +33 acceptés."""
+    chiffres = "".join(c for c in valeur if c.isdigit())
+    if valeur.strip().startswith("+33") or (chiffres.startswith("33") and len(chiffres) == 11):
+        chiffres = "0" + chiffres[2:]
+    if len(chiffres) != 10 or chiffres[:2] not in ("06", "07"):
+        raise forms.ValidationError("Saisis un portable à 10 chiffres commençant par 06 ou 07 (ex. 06 12 34 56 78).")
+    return " ".join(chiffres[i:i + 2] for i in range(0, 10, 2))
+
+
 class ProfilForm(forms.ModelForm):
     creneaux = forms.MultipleChoiceField(
         label="Mes créneaux habituels", required=False,
@@ -22,6 +32,9 @@ class ProfilForm(forms.ModelForm):
             "telephone": forms.TextInput(attrs={"type": "tel", "autocomplete": "tel", "placeholder": "06 00 00 00 00"}),
         }
         help_texts = {"classement": "Saisi par toi : mets ton classement FFT actuel."}
+
+    def clean_telephone(self):
+        return normaliser_telephone(self.cleaned_data["telephone"])
 
 
 class InscriptionForm(ProfilForm):
