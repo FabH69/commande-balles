@@ -4,7 +4,7 @@
   {% elif f.field.widget.input_type == 'radio' or f.field.widget.allow_multiple_selected %}
     <span class="etiquette">{{ f.label }}</span>{{ f }}
   {% else %}
-    <label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+    <label for="{{ f.id_for_label }}">{{ f.label }}</label>{% if f.field.widget.input_type == 'password' %}<div class="mdp-boite">{{ f }}<button type="button" class="voir-mdp" aria-controls="{{ f.id_for_label }}" aria-pressed="false">Afficher</button></div>{% else %}{{ f }}{% endif %}
   {% endif %}
   {% if f.help_text %}<div class="aide">{{ f.help_text }}</div>{% endif %}
   {% for e in f.errors %}<div class="erreur">{{ e }}</div>{% endfor %}

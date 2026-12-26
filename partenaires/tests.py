@@ -57,6 +57,25 @@ class InscriptionTests(TestCase):
         self.assertEqual(self.client.get(reverse("partenaires:inscription", args=[inv.code])).status_code, 404)
         self.assertEqual(self.client.get(reverse("partenaires:inscription", args=["nimporte"])).status_code, 404)
 
+    def test_telephone_portable_controle(self):
+        inv = Invitation.objects.create()
+        url = reverse("partenaires:inscription", args=[inv.code])
+        for faux in ["0411223344", "061122334", "06112233445", "06 11 22 33 4x", "0811223344"]:
+            r = self.client.post(url, self.donnees(telephone=faux))
+            self.assertContains(r, "10 chiffres commençant par 06 ou 07")
+        self.assertFalse(Profil.objects.exists())
+        self.client.post(url, self.donnees(telephone="07.11.22-33 44"))
+        self.assertEqual(Profil.objects.get().telephone, "07 11 22 33 44")
+
+    def test_plus_33_accepte(self):
+        from .forms import normaliser_telephone
+        self.assertEqual(normaliser_telephone("+33 6 11 22 33 44"), "06 11 22 33 44")
+
+    def test_bouton_afficher_mot_de_passe(self):
+        inv = Invitation.objects.create()
+        r = self.client.get(reverse("partenaires:inscription", args=[inv.code]))
+        self.assertContains(r, 'class="voir-mdp" aria-controls="id_mot_de_passe"')
+
     def test_majeur_obligatoire(self):
         inv = Invitation.objects.create()
         d = self.donnees()
@@ -183,6 +202,15 @@ class AnnonceTests(TestCase):
         self.assertEqual(p.club, "TC Brindas")
         Profil.objects.filter(nom="Camille").update(club="AS Grézieu Tennis")
         self.assertContains(self.client.get(reverse("partenaires:joueurs")), "AS Grézieu Tennis")
+
+    def test_telephone_controle_dans_profil(self):
+        p = self.moi
+        d = {"nom": p.nom, "classement": p.classement, "club": "", "jeu": p.jeu,
+             "format": p.format, "creneaux": p.creneaux, "telephone": "01 23 45 67 89"}
+        r = self.client.post(reverse("partenaires:profil"), d)
+        self.assertContains(r, "10 chiffres commençant par 06 ou 07")
+        p.refresh_from_db()
+        self.assertEqual(p.telephone, "06 11 22 33 44")
 
 
 def dechiffrer(corps, cle_tel, auth):
