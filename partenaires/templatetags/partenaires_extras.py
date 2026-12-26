@@ -28,3 +28,23 @@ def implique(annonce, profil):
 def participe(annonce, profil):
     """Vrai si le profil est inscrit comme partant."""
     return profil is not None and annonce.contient(profil)
+
+
+@register.simple_tag
+def nb_non_lus(user):
+    """Nombre de messages reçus non lus, pour la pastille de la barre du bas."""
+    from ..models import Profil
+    from ..views import non_lus
+
+    if not getattr(user, "is_authenticated", False):
+        return 0
+    p = Profil.objects.filter(user=user).first()
+    return non_lus(p) if p else 0
+
+
+@register.simple_tag
+def cle_push():
+    """Clé publique VAPID du site, pour abonner le téléphone aux notifications."""
+    from ..push import cle_publique
+
+    return cle_publique()

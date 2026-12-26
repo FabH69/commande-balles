@@ -141,3 +141,109 @@ class Participation(models.Model):
     class Meta:
         ordering = ["cree_le"]
         constraints = [models.UniqueConstraint(fields=["annonce", "joueur"], name="un_joueur_une_fois")]
+
+
+# ---------- Messagerie entre joueurs ----------
+
+class Conversation(models.Model):
+    """Fil de messages entre deux joueurs. `a` a toujours le plus petit identifiant."""
+
+    a = models.ForeignKey(Profil, on_delete=models.CASCADE, related_name="+")
+    b = models.ForeignKey(Profil, on_delete=models.CASCADE, related_name="+")
+    maj_le = models.DateTimeField(default=timezone.now, db_index=True)
+    # Dernière fois que chacun avait la conversation ouverte (pour ne pas notifier pour rien).
+    vu_par_a = models.DateTimeField(null=True, blank=True)
+    vu_par_b = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-maj_le"]
+        constraints = [models.UniqueConstraint(fields=["a", "b"], name="une_conversation_par_paire")]
+
+    def __str__(self):
+        return f"{self.a.nom} ↔ {self.b.nom}"
+
+    @classmethod
+    def entre(cls, p1, p2, creer=True):
+        a, b = sorted([p1, p2], key=lambda p: p.pk)
+        if creer:
+            return cls.objects.get_or_create(a=a, b=b)[0]
+        return cls.objects.filter(a=a, b=b).first()
+
+    def autre(self, profil):
+        return self.b if profil.pk == self.a_id else self.a
+
+    def champ_vu(self, profil):
+        return "vu_par_a" if profil.pk == self.a_id else "vu_par_b"
+
+    def ouverte_par(self, profil, secondes=25):
+        vu = getattr(self, self.champ_vu(profil))
+        return vu is not None and (timezone.now() - vu).total_seconds() < secondes
+
+
+class Message(models.Model):
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")
+    auteur = models.ForeignKey(Profil, on_delete=models.CASCADE, related_name="messages_envoyes")
+    texte = models.TextField(max_length=1000)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    lu_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+        indexes = [models.Index(fields=["conversation", "lu_le"])]
+
+    def __str__(self):
+        return f"{self.auteur.nom} : {self.texte[:40]}"
+
+
+class Blocage(models.Model):
+    """`par` ne veut plus recevoir de messages de `bloque` (et ne peut plus lui écrire)."""
+
+    par = models.ForeignKey(Profil, on_delete=models.CASCADE, related_name="blocages")
+    bloque = models.ForeignKey(Profil, on_delete=models.CASCADE, related_name="+", verbose_name="joueur bloqué")
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["par", "bloque"], name="un_blocage_par_paire")]
+
+    @staticmethod
+    def entre(p1, p2):
+        return Blocage.objects.filter(models.Q(par=p1, bloque=p2) | models.Q(par=p2, bloque=p1)).exists()
+
+
+class Signalement(models.Model):
+    class Motif(models.TextChoices):
+        MESSAGES = "messages", "Messages déplacés ou insistants"
+        COMPORTEMENT = "comportement", "Comportement sur le terrain"
+        FAUX = "faux", "Faux profil"
+        AUTRE = "autre", "Autre"
+
+    par = models.ForeignKey(Profil, on_delete=models.CASCADE, related_name="signalements_faits")
+    joueur = models.ForeignKey(Profil, on_delete=models.CASCADE, related_name="signalements")
+    motif = models.CharField(max_length=15, choices=Motif.choices, default=Motif.MESSAGES)
+    details = models.TextField("détails", max_length=1000, blank=True)
+    traite = models.BooleanField("traité", default=False)
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["traite", "-cree_le"]
+
+    def __str__(self):
+        return f"{self.joueur.nom} signalé par {self.par.nom}"
+
+
+class AbonnementPush(models.Model):
+    """Un téléphone (ou navigateur) qui a accepté les notifications."""
+
+    profil = models.ForeignKey(Profil, on_delete=models.CASCADE, related_name="abonnements_push")
+    endpoint = models.URLField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    appareil = models.CharField(max_length=200, blank=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "abonnement aux notifications"
+        verbose_name_plural = "abonnements aux notifications"
+
+    def __str__(self):
+        return f"{self.profil.nom} · {self.appareil[:40]}"

@@ -17,7 +17,10 @@
     </div>
     <span class="niv">{{ j.classement }}</span>
   </div>
-  <div class="actions"><a class="btn sec" href="{% url 'partenaires:publier' %}?pour={{ j.pk }}">Proposer une partie</a></div>
+  <div class="actions">
+    <a class="btn" href="{% url 'partenaires:conversation' j.pk %}">Écrire</a>
+    <a class="btn sec" href="{% url 'partenaires:publier' %}?pour={{ j.pk }}">Proposer une partie</a>
+  </div>
 </article>
 {% empty %}
 <div class="vide">Personne ne correspond. Enlève un filtre.</div>

@@ -1,11 +1,17 @@
+import json
+import shutil
+import tempfile
 from datetime import time, timedelta
+from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Annonce, Invitation, Participation, Profil
+from . import push
+from .models import AbonnementPush, Annonce, Blocage, Invitation, Message, Participation, Profil, Signalement
 
 
 def joueur(nom, cl="30/1", staff=False, creneaux=None):
@@ -153,3 +159,141 @@ class AnnonceTests(TestCase):
         self.assertNotContains(r, "06 11 22 33 44")
         r = self.client.get(reverse("partenaires:joueurs") + "?tous=1&c=Lun+soir")
         self.assertEqual(r.context["joueurs"], [])
+
+
+class MessagerieTests(TestCase):
+    def setUp(self):
+        self.moi = joueur("Paul")
+        self.lui = joueur("Camille")
+        self.client.force_login(self.moi.user)
+        dossier = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, dossier)
+        reglage = override_settings(WEBPUSH_CLE=Path(dossier) / "cle.pem")
+        reglage.enable()
+        self.addCleanup(reglage.disable)
+        push._vapid.cache_clear()
+        self.addCleanup(push._vapid.cache_clear)
+        envoi = mock.patch("pywebpush.webpush")
+        self.webpush = envoi.start()
+        self.addCleanup(envoi.stop)
+
+    def url(self, p=None):
+        return reverse("partenaires:conversation", args=[(p or self.lui).pk])
+
+    def ecrire(self, texte="Samedi 10h ?", ajax=False):
+        en_tetes = {"HTTP_X_REQUESTED_WITH": "fetch"} if ajax else {}
+        return self.client.post(self.url(), {"texte": texte}, **en_tetes)
+
+    def test_envoyer_et_lire(self):
+        r = self.ecrire(ajax=True)
+        self.assertEqual(r.json()["message"]["texte"], "Samedi 10h ?")
+        m = Message.objects.get()
+        self.assertIsNone(m.lu_le)
+        # Côté destinataire : pastille, puis lu à l'ouverture
+        self.client.force_login(self.lui.user)
+        self.assertContains(self.client.get(reverse("partenaires:accueil")), 'id="pastille-nav">1<')
+        liste = self.client.get(reverse("partenaires:messagerie"))
+        self.assertContains(liste, "Samedi 10h ?")
+        self.assertEqual(liste.context["conversations"][0].nb_non_lus, 1)
+        page = self.client.get(reverse("partenaires:conversation", args=[self.moi.pk]))
+        self.assertContains(page, "Samedi 10h ?")
+        self.assertNotContains(page, "06 11 22 33 44")
+        m.refresh_from_db()
+        self.assertIsNotNone(m.lu_le)
+        self.assertNotContains(self.client.get(reverse("partenaires:accueil")), "pastille-nav")
+
+    def test_nouveaux_messages(self):
+        self.ecrire("un")
+        premier = Message.objects.get().pk
+        self.ecrire("deux")
+        self.client.force_login(self.lui.user)
+        r = self.client.get(reverse("partenaires:nouveaux", args=[self.moi.pk]) + f"?apres={premier}")
+        self.assertEqual([m["texte"] for m in r.json()["messages"]], ["deux"])
+        self.assertFalse(Message.objects.filter(lu_le__isnull=True).exists())
+
+    def test_notification_seulement_si_conversation_fermee(self):
+        AbonnementPush.objects.create(profil=self.lui, endpoint="https://fcm.googleapis.com/fcm/send/abc",
+                                      p256dh="BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U", auth="tBHItJI5svbpez7KI4CCXg")
+        self.ecrire()
+        self.assertEqual(self.webpush.call_count, 1)
+        envoi = self.webpush.call_args
+        self.assertIn("Paul", envoi.kwargs["data"])
+        self.assertEqual(envoi.args[0]["endpoint"], "https://fcm.googleapis.com/fcm/send/abc")
+        # Camille a la conversation ouverte : pas de notification, la page se met à jour seule
+        self.client.force_login(self.lui.user)
+        self.client.get(reverse("partenaires:nouveaux", args=[self.moi.pk]))
+        self.client.force_login(self.moi.user)
+        self.ecrire("encore")
+        self.assertEqual(self.webpush.call_count, 1)
+
+    def test_abonnement_expire_supprime(self):
+        from pywebpush import WebPushException
+        ab = AbonnementPush.objects.create(profil=self.lui, endpoint="https://web.push.apple.com/xyz", p256dh="k", auth="a")
+        self.webpush.side_effect = WebPushException("parti", response=mock.Mock(status_code=410))
+        self.ecrire()
+        self.assertTrue(Message.objects.exists())
+        self.assertFalse(AbonnementPush.objects.filter(pk=ab.pk).exists())
+
+    def test_erreur_reseau_ne_bloque_pas_le_message(self):
+        AbonnementPush.objects.create(profil=self.lui, endpoint="https://fcm.googleapis.com/x", p256dh="k", auth="a")
+        self.webpush.side_effect = OSError("proxy")
+        self.assertEqual(self.ecrire(ajax=True).status_code, 200)
+        self.assertEqual(AbonnementPush.objects.count(), 1)
+
+    def test_bloquer(self):
+        self.client.post(reverse("partenaires:bloquer", args=[self.lui.pk]))
+        self.assertTrue(Blocage.objects.filter(par=self.moi, bloque=self.lui).exists())
+        self.assertEqual(self.ecrire(ajax=True).status_code, 400)
+        # Camille ne peut plus écrire à Paul non plus
+        self.client.force_login(self.lui.user)
+        r = self.client.post(self.url(self.moi), {"texte": "allo"}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(Message.objects.exists())
+        # Débloquer
+        self.client.force_login(self.moi.user)
+        self.client.post(reverse("partenaires:bloquer", args=[self.lui.pk]))
+        self.assertEqual(self.ecrire(ajax=True).status_code, 200)
+
+    def test_signaler(self):
+        r = self.client.post(reverse("partenaires:signaler", args=[self.lui.pk]),
+                             {"motif": "messages", "details": "Insiste", "bloquer": "on"})
+        self.assertRedirects(r, self.url())
+        s = Signalement.objects.get()
+        self.assertEqual((s.par, s.joueur, s.traite), (self.moi, self.lui, False))
+        self.assertTrue(Blocage.objects.filter(par=self.moi, bloque=self.lui).exists())
+
+    def test_pas_a_soi_meme_ni_vide_ni_rafale(self):
+        self.assertRedirects(self.client.get(self.url(self.moi)), reverse("partenaires:messagerie"))
+        self.assertEqual(self.ecrire("   ", ajax=True).status_code, 400)
+        for i in range(20):
+            self.ecrire(f"m{i}")
+        self.assertEqual(self.ecrire("de trop", ajax=True).status_code, 400)
+        self.assertEqual(Message.objects.count(), 20)
+
+    def test_conversation_privee(self):
+        self.ecrire("secret")
+        autre = joueur("Julie")
+        self.client.force_login(autre.user)
+        r = self.client.get(reverse("partenaires:conversation", args=[self.moi.pk]))
+        self.assertNotContains(r, "secret")
+        self.assertEqual(self.client.get(reverse("partenaires:nouveaux", args=[self.moi.pk])).json(), {"messages": []})
+
+    def test_abonnement_et_fichiers_appli(self):
+        corps = {"endpoint": "https://fcm.googleapis.com/fcm/send/xyz", "keys": {"p256dh": "cle", "auth": "aut"}}
+        r = self.client.post(reverse("partenaires:push_abonner"), json.dumps(corps), content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(AbonnementPush.objects.get().profil, self.moi)
+        self.client.post(reverse("partenaires:push_desabonner"), json.dumps({"endpoint": corps["endpoint"]}),
+                         content_type="application/json")
+        self.assertFalse(AbonnementPush.objects.exists())
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("partenaires:service_worker"))["Content-Type"], "application/javascript")
+        self.assertEqual(self.client.get(reverse("partenaires:manifeste")).json()["display"], "standalone")
+
+    def test_cle_publique_stable(self):
+        cle = push.cle_publique()
+        self.assertEqual(len(cle), 87)  # point P-256 non compressé, base64url sans « = »
+        push._vapid.cache_clear()
+        self.assertEqual(push.cle_publique(), cle)
+        self.client.force_login(self.moi.user)
+        self.assertContains(self.client.get(reverse("partenaires:profil")), cle)

@@ -4,7 +4,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
-from .models import CRENEAUX, Annonce, Profil, rang
+from .models import CRENEAUX, Annonce, Profil, Signalement, rang
 
 
 class ProfilForm(forms.ModelForm):
@@ -88,3 +88,14 @@ class ConnexionForm(AuthenticationForm):
     def clean_username(self):
         u = self.cleaned_data.get("username", "").strip()
         return u.lower() if "@" in u else u
+
+
+class SignalementForm(forms.ModelForm):
+    bloquer = forms.BooleanField(label="Bloquer aussi ce joueur (il ne pourra plus m'écrire)", required=False, initial=True)
+
+    class Meta:
+        model = Signalement
+        fields = ["motif", "details"]
+        widgets = {"motif": forms.RadioSelect, "details": forms.Textarea(attrs={"rows": 4})}
+        labels = {"motif": "Pourquoi ?", "details": "Ce qui s'est passé (facultatif)"}
+        help_texts = {"details": "Seuls les responsables du club le lisent."}
