@@ -111,6 +111,7 @@
 <header>
   <a class="logo" href="{% url 'partenaires:accueil' %}">Partenaire <span>club</span></a>
   {% if user.is_authenticated %}
+    <a class="lien" href="{% url 'tennis:accueil' %}">Mon suivi</a>
     {% if user.is_staff %}<a class="lien" href="/admin/partenaires/">Gérer</a>{% endif %}
     {% with p=user.profil_partenaire %}{% if p %}<a class="moi" href="{% url 'partenaires:profil' %}"><b>{{ p.nom }}</b>{{ p.classement }}</a>{% endif %}{% endwith %}
   {% endif %}

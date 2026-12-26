@@ -3,13 +3,17 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required as _login_required
 from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .forms import CordageForm, RaquetteForm, SessionForm
 from .models import Cordage, Raquette, Session, heures
+
+# Les joueurs du club se connectent par la page de « Trouver un partenaire »,
+# pas par celle de l'admin.
+login_required = _login_required(login_url="partenaires:connexion")
 
 CATEGORIES = [
     ("entrainement", "Entraînement"),

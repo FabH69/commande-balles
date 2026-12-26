@@ -92,8 +92,9 @@
     <a href="{% url 'tennis:sessions' %}">Séances</a>
     <a href="{% url 'tennis:raquettes' %}">Raquettes</a>
     <a href="{% url 'tennis:stats' %}">Stats</a>
-    <a href="{% url 'balles:accueil' %}">Balles</a>
-    <form class="inline" method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button>Déconnexion</button></form>
+    <a href="{% url 'partenaires:accueil' %}">Partenaires</a>
+    {% if user.is_staff %}<a href="{% url 'balles:accueil' %}">Balles</a>{% endif %}
+    <form class="inline" method="post" action="{% url 'partenaires:deconnexion' %}">{% csrf_token %}<button>Déconnexion</button></form>
   {% endif %}
 </header>
 <main>
