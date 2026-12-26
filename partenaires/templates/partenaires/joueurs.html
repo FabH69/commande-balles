@@ -12,6 +12,7 @@
     <div class="av" aria-hidden="true">{{ j.initiale }}</div>
     <div class="info">
       <b>{{ j.nom }}</b>
+      {% if j.club %}<div class="doux">{{ j.club }}</div>{% endif %}
       <span class="doux">{{ j.get_jeu_display }} · {{ j.get_format_display }}</span>
       {% if j.communs %}<div class="commun">Libre comme toi : {{ j.communs|join:", " }}</div>{% elif j.creneaux %}<div class="doux">Dispo : {{ j.creneaux|join:", " }}</div>{% endif %}
     </div>

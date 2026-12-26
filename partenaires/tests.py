@@ -45,6 +45,12 @@ class InscriptionTests(TestCase):
         p = Profil.objects.get()
         self.assertEqual(p.user.username, "lea@club.fr")
         self.assertEqual(p.creneaux, ["Sam matin"])
+        self.assertEqual(p.club, "")
+
+    def test_inscription_avec_club(self):
+        inv = Invitation.objects.create()
+        self.client.post(reverse("partenaires:inscription", args=[inv.code]), self.donnees(club="AS Grézieu Tennis"))
+        self.assertEqual(Profil.objects.get().club, "AS Grézieu Tennis")
 
     def test_lien_inconnu_ou_ferme(self):
         inv = Invitation.objects.create(active=False)
@@ -165,6 +171,18 @@ class AnnonceTests(TestCase):
         self.assertNotContains(r, "06 11 22 33 44")
         r = self.client.get(reverse("partenaires:joueurs") + "?tous=1&c=Lun+soir")
         self.assertEqual(r.context["joueurs"], [])
+
+    def test_club_modifiable_et_visible(self):
+        r = self.client.get(reverse("partenaires:profil"))
+        self.assertContains(r, "Club où je suis licencié(e)")
+        p = self.moi
+        self.client.post(reverse("partenaires:profil"), {
+            "nom": p.nom, "classement": p.classement, "club": "TC Brindas", "jeu": p.jeu,
+            "format": p.format, "creneaux": p.creneaux, "telephone": p.telephone})
+        p.refresh_from_db()
+        self.assertEqual(p.club, "TC Brindas")
+        Profil.objects.filter(nom="Camille").update(club="AS Grézieu Tennis")
+        self.assertContains(self.client.get(reverse("partenaires:joueurs")), "AS Grézieu Tennis")
 
 
 def dechiffrer(corps, cle_tel, auth):

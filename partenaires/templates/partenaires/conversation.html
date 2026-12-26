@@ -4,7 +4,7 @@
 <p><a href="{% url 'partenaires:messagerie' %}">← Messages</a></p>
 <div class="joueur" style="margin-bottom:8px">
   <div class="av" aria-hidden="true">{{ lui.initiale }}</div>
-  <div class="info"><b>{{ lui.nom }}</b><span class="doux">{{ lui.classement }} · {{ lui.get_jeu_display }}</span></div>
+  <div class="info"><b>{{ lui.nom }}</b><span class="doux">{{ lui.classement }}{% if lui.club %} · {{ lui.club }}{% endif %} · {{ lui.get_jeu_display }}</span></div>
 </div>
 <div class="fil" id="fil" aria-live="polite">
   {% for m in fil %}<div class="bulle{% if m.auteur_id == request.profil.pk %} moi{% endif %}">{{ m.texte }}<small>{{ m.cree_le|date:"d/m H:i" }}</small></div>

@@ -60,6 +60,8 @@ class Profil(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profil_partenaire")
     nom = models.CharField("prénom et initiale", max_length=40, help_text="Par exemple : Camille R.")
     classement = models.CharField(max_length=5, choices=CHOIX_CLASSEMENT, default="NC")
+    club = models.CharField("club où je suis licencié(e)", max_length=80, blank=True,
+                            help_text="Visible par les autres joueurs. Par exemple : AS Grézieu Tennis.")
     jeu = models.CharField("je joue en", max_length=10, choices=Jeu.choices, default=Jeu.LES_DEUX)
     format = models.CharField("je cherche", max_length=15, choices=Format.choices, default=Format.LES_DEUX)
     creneaux = models.JSONField("créneaux habituels", default=list, blank=True)
