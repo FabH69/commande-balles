@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 
-from .models import Annonce, Invitation, Participation, Profil
+from .models import AbonnementPush, Annonce, Blocage, Invitation, Participation, Profil, Signalement
 
 
 @admin.register(Invitation)
@@ -34,3 +34,23 @@ class AnnonceAdmin(admin.ModelAdmin):
     list_display = ["__str__", "jeu", "format", "niveau_min", "niveau_max", "annulee"]
     list_filter = ["annulee", "jeu", "format", "date"]
     inlines = [ParticipationInline]
+
+
+@admin.register(Signalement)
+class SignalementAdmin(admin.ModelAdmin):
+    list_display = ["cree_le", "joueur", "par", "motif", "traite"]
+    list_filter = ["traite", "motif"]
+    list_editable = ["traite"]
+    readonly_fields = ["par", "joueur", "motif", "details", "cree_le"]
+    fields = ["joueur", "par", "motif", "details", "cree_le", "traite"]
+
+
+@admin.register(Blocage)
+class BlocageAdmin(admin.ModelAdmin):
+    list_display = ["par", "bloque", "cree_le"]
+
+
+@admin.register(AbonnementPush)
+class AbonnementPushAdmin(admin.ModelAdmin):
+    list_display = ["profil", "appareil", "cree_le"]
+    readonly_fields = ["profil", "endpoint", "p256dh", "auth", "appareil", "cree_le"]

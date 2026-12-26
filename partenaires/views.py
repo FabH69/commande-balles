@@ -1,19 +1,26 @@
+import json
 from datetime import timedelta
 from functools import wraps
 from urllib.parse import quote
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Prefetch, Q
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.template.loader import render_to_string
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
 
-from .forms import AnnonceForm, InscriptionForm, ProfilForm
-from .models import CLASSEMENTS, CRENEAUX, Annonce, Invitation, Participation, Profil
+from . import push
+from .forms import AnnonceForm, InscriptionForm, ProfilForm, SignalementForm
+from .models import (CLASSEMENTS, CRENEAUX, AbonnementPush, Annonce, Blocage, Conversation, Invitation, Message,
+                     Participation, Profil, Signalement)
 
 CONNEXION = "partenaires:connexion"
 
@@ -204,3 +211,213 @@ def inscription(request, code):
         messages.success(request, f"Bienvenue {profil.nom} ! Regarde qui joue cette semaine.")
         return redirect("partenaires:accueil")
     return render(request, "partenaires/inscription.html", {"form": form, "invitation": invitation})
+
+
+# ---------- Messagerie ----------
+
+MESSAGES_PAR_MINUTE = 20
+
+
+def _mes_conversations(moi):
+    return Conversation.objects.filter(Q(a=moi) | Q(b=moi))
+
+
+def non_lus(moi):
+    return Message.objects.filter(conversation__in=_mes_conversations(moi), lu_le__isnull=True).exclude(auteur=moi).count()
+
+
+def _json_message(m, moi):
+    return {"id": m.pk, "moi": m.auteur_id == moi.pk, "texte": m.texte,
+            "heure": timezone.localtime(m.cree_le).strftime("%d/%m %H:%M")}
+
+
+def _lire(conv, moi):
+    """Marque comme lus les messages reçus et note que la conversation est ouverte."""
+    maintenant = timezone.now()
+    conv.messages.filter(lu_le__isnull=True).exclude(auteur=moi).update(lu_le=maintenant)
+    Conversation.objects.filter(pk=conv.pk).update(**{conv.champ_vu(moi): maintenant})
+
+
+@joueur_requis
+def messagerie(request):
+    moi = request.profil
+    convs = (_mes_conversations(moi).filter(messages__isnull=False).distinct()
+             .select_related("a", "b")
+             .annotate(nb_non_lus=Count("messages", filter=Q(messages__lu_le__isnull=True) & ~Q(messages__auteur=moi))))
+    bloques = set(Blocage.objects.filter(par=moi).values_list("bloque_id", flat=True))
+    liste = []
+    for c in convs:
+        c.lui = c.autre(moi)
+        c.dernier = c.messages.order_by("-pk").first()
+        c.bloque = c.lui.pk in bloques
+        liste.append(c)
+    return render(request, "partenaires/messagerie.html", {"conversations": liste})
+
+
+def _peut_ecrire(moi, lui):
+    if lui.pk == moi.pk:
+        return "Tu ne peux pas t'écrire à toi-même."
+    if not lui.actif:
+        return "Ce joueur n'est plus inscrit."
+    if Blocage.objects.filter(par=moi, bloque=lui).exists():
+        return f"Tu as bloqué {lui.nom}. Débloque-le pour lui écrire."
+    if Blocage.objects.filter(par=lui, bloque=moi).exists():
+        return "Tu ne peux plus écrire à ce joueur."
+    return ""
+
+
+@never_cache
+@joueur_requis
+def conversation(request, pk):
+    moi = request.profil
+    lui = get_object_or_404(Profil, pk=pk)
+    if lui.pk == moi.pk:
+        return redirect("partenaires:messagerie")
+    ajax = request.headers.get("X-Requested-With") == "fetch"
+    if request.method == "POST":
+        erreur = _peut_ecrire(moi, lui)
+        texte = (request.POST.get("texte") or "").strip()[:1000]
+        if not erreur and not texte:
+            erreur = "Le message est vide."
+        if not erreur:
+            il_y_a_une_minute = timezone.now() - timedelta(minutes=1)
+            if Message.objects.filter(auteur=moi, cree_le__gte=il_y_a_une_minute).count() >= MESSAGES_PAR_MINUTE:
+                erreur = "Doucement : attends une minute avant d'envoyer d'autres messages."
+        if erreur:
+            if ajax:
+                return JsonResponse({"erreur": erreur}, status=400)
+            messages.error(request, erreur)
+            return redirect("partenaires:conversation", pk=lui.pk)
+        conv = Conversation.entre(moi, lui)
+        m = Message.objects.create(conversation=conv, auteur=moi, texte=texte)
+        Conversation.objects.filter(pk=conv.pk).update(maj_le=m.cree_le)
+        conv.refresh_from_db()
+        if not conv.ouverte_par(lui):
+            push.envoyer(lui, moi.nom, texte[:140], reverse("partenaires:conversation", args=[moi.pk]),
+                         tag=f"conv-{conv.pk}")
+        if ajax:
+            return JsonResponse({"message": _json_message(m, moi)})
+        return redirect("partenaires:conversation", pk=lui.pk)
+
+    conv = Conversation.entre(moi, lui, creer=False)
+    fil = []
+    if conv:
+        _lire(conv, moi)
+        fil = list(conv.messages.all())
+    return render(request, "partenaires/conversation.html", {
+        "lui": lui, "fil": fil, "dernier_id": fil[-1].pk if fil else 0,
+        "interdit": _peut_ecrire(moi, lui),
+        "je_bloque": Blocage.objects.filter(par=moi, bloque=lui).exists(),
+    })
+
+
+@never_cache
+@require_GET
+@joueur_requis
+def nouveaux(request, pk):
+    """Appelé toutes les quelques secondes par la page ouverte : messages arrivés depuis `apres`."""
+    moi = request.profil
+    lui = get_object_or_404(Profil, pk=pk)
+    conv = Conversation.entre(moi, lui, creer=False)
+    if conv is None:
+        return JsonResponse({"messages": []})
+    try:
+        apres = int(request.GET.get("apres", 0))
+    except ValueError:
+        apres = 0
+    arrives = list(conv.messages.filter(pk__gt=apres))
+    _lire(conv, moi)
+    return JsonResponse({"messages": [_json_message(m, moi) for m in arrives]})
+
+
+@require_POST
+@joueur_requis
+def bloquer(request, pk):
+    moi = request.profil
+    lui = get_object_or_404(Profil, pk=pk)
+    if lui.pk == moi.pk:
+        return redirect("partenaires:messagerie")
+    existant = Blocage.objects.filter(par=moi, bloque=lui)
+    if existant.exists():
+        existant.delete()
+        messages.info(request, f"{lui.nom} est débloqué.")
+    else:
+        Blocage.objects.create(par=moi, bloque=lui)
+        messages.info(request, f"{lui.nom} est bloqué : il ne peut plus t'écrire.")
+    return redirect("partenaires:conversation", pk=lui.pk)
+
+
+@joueur_requis
+def signaler(request, pk):
+    moi = request.profil
+    lui = get_object_or_404(Profil, pk=pk)
+    if lui.pk == moi.pk:
+        return redirect("partenaires:messagerie")
+    form = SignalementForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        s = form.save(commit=False)
+        s.par, s.joueur = moi, lui
+        s.save()
+        if form.cleaned_data.get("bloquer"):
+            Blocage.objects.get_or_create(par=moi, bloque=lui)
+        for staff in Profil.objects.filter(user__is_staff=True, actif=True).exclude(pk=moi.pk):
+            push.envoyer(staff, "Nouveau signalement", f"{lui.nom} signalé par {moi.nom}",
+                         "/admin/partenaires/signalement/", tag="signalement")
+        messages.success(request, "Merci. Le club va regarder ton signalement, ton nom n'est pas transmis au joueur.")
+        return redirect("partenaires:conversation", pk=lui.pk)
+    return render(request, "partenaires/signaler.html", {"form": form, "lui": lui})
+
+
+# ---------- Notifications sur le téléphone ----------
+
+def _json(request):
+    try:
+        return json.loads(request.body or b"{}")
+    except ValueError:
+        return {}
+
+
+@require_POST
+@joueur_requis
+def push_abonner(request):
+    d = _json(request)
+    endpoint, cles = d.get("endpoint", ""), d.get("keys") or {}
+    if not endpoint.startswith("https://") or not cles.get("p256dh") or not cles.get("auth"):
+        return JsonResponse({"erreur": "Abonnement incomplet."}, status=400)
+    AbonnementPush.objects.update_or_create(endpoint=endpoint, defaults={
+        "profil": request.profil, "p256dh": cles["p256dh"][:200], "auth": cles["auth"][:100],
+        "appareil": request.headers.get("User-Agent", "")[:200]})
+    return JsonResponse({"ok": True})
+
+
+@require_POST
+@joueur_requis
+def push_desabonner(request):
+    AbonnementPush.objects.filter(profil=request.profil, endpoint=_json(request).get("endpoint", "")).delete()
+    return JsonResponse({"ok": True})
+
+
+@require_POST
+@joueur_requis
+def push_essai(request):
+    n = push.envoyer(request.profil, "Partenaire club", "Les notifications marchent sur ce téléphone 🎾",
+                     reverse("partenaires:messagerie"), tag="essai")
+    return JsonResponse({"envoyes": n})
+
+
+@require_GET
+def service_worker(request):
+    r = HttpResponse(render_to_string("partenaires/sw.js"), content_type="application/javascript")
+    r["Cache-Control"] = "no-cache"
+    return r
+
+
+@require_GET
+def manifeste(request):
+    return JsonResponse({
+        "name": "Partenaire club", "short_name": "Partenaire",
+        "start_url": reverse("partenaires:accueil"), "scope": reverse("partenaires:accueil"),
+        "display": "standalone", "background_color": "#ffffff", "theme_color": "#2a3b7f", "lang": "fr",
+        "icons": [{"src": f"/{settings.STATIC_URL.strip('/')}/partenaires/icone-{t}.png", "sizes": f"{t}x{t}",
+                   "type": "image/png", "purpose": "any maskable"} for t in (192, 512)],
+    }, content_type="application/manifest+json")

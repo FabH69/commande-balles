@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2a3b7f">
+<link rel="manifest" href="{% url 'partenaires:manifeste' %}">
+<link rel="apple-touch-icon" href="{% load static %}{% static 'partenaires/icone-180.png' %}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Partenaire">
 <title>{% block titre %}Trouver un partenaire{% endblock %}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,6 +17,7 @@
   /* Charte du club AS Grézieu Tennis (asgrezieutennis.com) : bleu marine, bleu du logo, citron */
   :root { --bleu:#2a3b7f; --bleu-fonce:#281a39; --bleu-logo:#004aad; --bleu-clair:#e7ebf7; --citron:#e2ed6c; --citron-clair:#f6f9d8; --noir:#111; --gris:#f4f4f4; --bord:#e2e2e2; --doux:#666; --rouge:#c62828; --vert:#1f9e55; }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; font-family:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--noir); background:var(--gris); font-size:16px; line-height:1.45; }
   a { color:var(--bleu); }
   :focus-visible { outline:3px solid var(--bleu); outline-offset:2px; }
@@ -75,10 +81,29 @@
   .deux { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
   .msg-texte { white-space:pre-wrap; background:var(--gris); border-left:3px solid var(--vert); padding:10px; margin:8px 0; font-size:.92rem; }
   /* Barre du bas */
-  nav.bas { position:fixed; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(4,1fr); background:#fff; border-top:1px solid var(--bord); z-index:5; padding-bottom:env(safe-area-inset-bottom); }
+  nav.bas { position:fixed; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(5,1fr); background:#fff; border-top:1px solid var(--bord); z-index:5; padding-bottom:env(safe-area-inset-bottom); }
   nav.bas a { display:flex; flex-direction:column; align-items:center; gap:2px; min-height:58px; justify-content:center; font-size:.75rem; color:var(--doux); text-decoration:none; }
   nav.bas a.actif { color:var(--bleu); font-weight:600; }
   nav.bas svg { width:22px; height:22px; }
+  nav.bas .ico { position:relative; display:inline-flex; }
+  .pastille { background:var(--rouge); color:#fff; border-radius:9px; min-width:18px; height:18px; padding:0 5px; font-size:.7rem; font-weight:700; line-height:18px; text-align:center; display:inline-block; }
+  nav.bas .pastille { position:absolute; top:-6px; left:14px; }
+  /* Messagerie */
+  .conv { display:flex; gap:12px; align-items:center; text-decoration:none; color:inherit; }
+  .conv .info { flex:1; min-width:0; }
+  .conv .apercu { color:var(--doux); font-size:.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .conv.non-lu .apercu { color:var(--noir); font-weight:600; }
+  .fil { display:flex; flex-direction:column; gap:6px; padding:4px 0 12px; }
+  .bulle { max-width:82%; padding:8px 12px; background:#fff; border:1px solid var(--bord); white-space:pre-wrap; overflow-wrap:anywhere; align-self:flex-start; }
+  .bulle.moi { align-self:flex-end; background:var(--bleu); border-color:var(--bleu); color:#fff; }
+  .bulle small { display:block; font-size:.7rem; opacity:.7; margin-top:2px; }
+  .ecrire { position:sticky; bottom:66px; display:flex; gap:8px; background:var(--gris); padding:8px 0; }
+  .ecrire textarea { flex:1; min-height:44px; max-height:140px; padding:10px; border:1px solid #bdbdbd; border-radius:0; font:inherit; font-size:16px; resize:none; }
+  .liens-bas { display:flex; gap:16px; justify-content:center; margin-top:18px; font-size:.85rem; }
+  .liens-bas button { background:none; border:0; padding:0; font:inherit; color:var(--doux); text-decoration:underline; cursor:pointer; }
+  .liens-bas a { color:var(--doux); }
+  .etapes { margin:8px 0 0; padding-left:20px; }
+  .etapes li { margin-bottom:4px; }
   nav.bas .plus i { background:var(--bleu); color:#fff; border-radius:50%; width:34px; height:34px; display:grid; place-items:center; margin:-4px 0 -4px; }
 </style>
 </head>
@@ -99,8 +124,15 @@
   <a href="{% url 'partenaires:accueil' %}" class="{% if v == 'accueil' or v == 'annonce' %}actif{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Annonces</a>
   <a href="{% url 'partenaires:joueurs' %}" class="{% if v == 'joueurs' %}actif{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.3 0 4 1.5 4.6 4"/></svg>Joueurs</a>
   <a href="{% url 'partenaires:publier' %}" class="plus {% if v == 'publier' %}actif{% endif %}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i>Publier</a>
+  {% load partenaires_extras %}{% nb_non_lus user as nl %}
+  <a href="{% url 'partenaires:messagerie' %}" class="{% if v == 'messagerie' or v == 'conversation' or v == 'signaler' %}actif{% endif %}"{% if nl %} aria-label="Messages, {{ nl }} non lu{{ nl|pluralize }}"{% endif %}><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>{% if nl %}<span class="pastille" id="pastille-nav">{{ nl }}</span>{% endif %}</span>Messages</a>
   <a href="{% url 'partenaires:profil' %}" class="{% if v == 'profil' %}actif{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Profil</a>
 </nav>
-{% endwith %}{% endif %}
+{% endwith %}
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register("{% url 'partenaires:service_worker' %}", {scope: "{% url 'partenaires:accueil' %}"}).catch(function () {});
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
 </body>
 </html>

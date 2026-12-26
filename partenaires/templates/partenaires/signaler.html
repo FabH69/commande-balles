@@ -1,0 +1,11 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}Signaler {{ lui.nom }} · Trouver un partenaire{% endblock %}
+{% block contenu %}
+<p><a href="{% url 'partenaires:conversation' lui.pk %}">← Retour</a></p>
+<h1>Signaler {{ lui.nom }}</h1>
+<p class="doux">Ton signalement est lu par les responsables du club. {{ lui.nom }} ne sait pas qui l'a signalé.</p>
+<form method="post" class="carte">{% csrf_token %}
+  {% for f in form %}{% include "partenaires/_champ.html" %}{% endfor %}
+  <button class="btn plein">Envoyer le signalement</button>
+</form>
+{% endblock %}

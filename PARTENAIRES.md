@@ -11,6 +11,20 @@ publient des annonces de parties et y trouvent des partenaires de leur niveau.
   WhatsApp ; le joueur choisit le groupe du club et envoie. Le lien du message mène à
   l'annonce.
 - **Téléphone** : visible seulement entre l'auteur et les partants d'une même partie.
+- **Messages** : deux joueurs s'écrivent dans l'appli (bouton « Écrire » sur la fiche
+  d'un joueur ou d'une annonce) sans donner leur numéro. Pastille rouge sur l'onglet
+  *Messages* pour les messages non lus. Conversation ouverte : les nouveaux messages
+  arrivent seuls toutes les 8 secondes (30 s après 3 min de calme, rien quand la page
+  est cachée, pour ménager l'hébergement gratuit).
+- **Notifications** : chaque joueur les active une fois (onglet *Messages* ou *Profil*).
+  Android : avec Chrome. iPhone : il faut d'abord ajouter l'appli à l'écran d'accueil
+  depuis Safari, l'appli l'explique. Firefox ne marche pas (son serveur de
+  notifications n'est pas joignable depuis PythonAnywhere gratuit).
+- **Bloquer / signaler** : en bas de chaque conversation. Un joueur bloqué ne peut plus
+  écrire (et on ne peut plus lui écrire). Les signalements arrivent dans l'admin,
+  *Signalements* (vous recevez aussi une notification si vous les avez activées) ;
+  cochez *Traité* une fois réglé. Le contenu des messages n'est pas affiché dans
+  l'admin : il reste privé entre les deux joueurs.
 
 ## Ouvrir les inscriptions
 
@@ -35,8 +49,10 @@ publient des annonces de parties et y trouvent des partenaires de leur niveau.
 
 ## Mise à jour du site
 
-Après `git pull`, comme d'habitude : `python manage.py migrate` puis
-`python manage.py collectstatic --noinput`, et *Reload* dans l'onglet Web.
+Après `git pull`, relancez `bash deploiement/installer_pythonanywhere.sh` puis *Reload*
+dans l'onglet Web. Le script installe la bibliothèque des notifications (pywebpush) et
+crée une seule fois la clé des notifications (`.vapid-prive.pem`, hors du dépôt, à ne
+pas supprimer : sinon chaque joueur doit réactiver les notifications).
 
 Données fictives pour essayer en local : `python manage.py demo_partenaires`
 (comptes `joueur1@demo.local` … `joueur7@demo.local`, mot de passe `demo-tennis-2026`).

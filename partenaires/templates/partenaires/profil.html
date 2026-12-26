@@ -6,5 +6,6 @@
   {% for f in form %}{% include "partenaires/_champ.html" %}{% endfor %}
   <button class="btn plein">Enregistrer</button>
 </form>
+{% if not nouveau %}{% include "partenaires/_notifications.html" %}{% endif %}
 <form method="post" action="{% url 'partenaires:deconnexion' %}">{% csrf_token %}<button class="btn sec plein">Se déconnecter</button></form>
 {% endblock %}

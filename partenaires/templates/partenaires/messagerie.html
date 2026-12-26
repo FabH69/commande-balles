@@ -1,0 +1,22 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}Messages · Trouver un partenaire{% endblock %}
+{% block contenu %}
+<h1>Messages</h1>
+{% include "partenaires/_notifications.html" with discret=True %}
+{% for c in conversations %}
+<a class="carte conv{% if c.nb_non_lus %} non-lu{% endif %}{% if c.bloque %} grise{% endif %}" href="{% url 'partenaires:conversation' c.lui.pk %}">
+  <div class="av" aria-hidden="true">{{ c.lui.initiale }}</div>
+  <div class="info">
+    <b>{{ c.lui.nom }}</b>{% if c.bloque %} <span class="tag r">Bloqué</span>{% endif %}
+    <div class="apercu">{% if c.dernier.auteur_id == request.profil.pk %}Toi : {% endif %}{{ c.dernier.texte }}</div>
+  </div>
+  <div style="text-align:right">
+    <div class="doux">{{ c.maj_le|date:"d/m H:i" }}</div>
+    {% if c.nb_non_lus %}<span class="pastille">{{ c.nb_non_lus }}</span>{% endif %}
+  </div>
+</a>
+{% empty %}
+<div class="vide">Aucun message pour l'instant.<br>Pour écrire à un joueur, ouvre l'onglet <a href="{% url 'partenaires:joueurs' %}">Joueurs</a> et touche « Écrire ».</div>
+{% endfor %}
+<p class="doux">Les messages servent à caler vos parties sans donner ton numéro. Un souci avec un joueur ? Ouvre la conversation : tu peux le bloquer ou le signaler au club.</p>
+{% endblock %}

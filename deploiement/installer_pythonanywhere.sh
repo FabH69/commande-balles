@@ -24,6 +24,8 @@ export DJANGO_SECRET_KEY="$(cat "$SECRET")" DJANGO_DEBUG=0 DJANGO_ALLOWED_HOSTS=
 echo "2/4 Base de données…"
 "$VENV/bin/python" manage.py migrate -v0
 "$VENV/bin/python" manage.py collectstatic --noinput -v0
+# Clé des notifications sur le téléphone : créée une seule fois (fichier .vapid-prive.pem, hors du dépôt).
+"$VENV/bin/python" manage.py shell -c "from partenaires.push import cle_publique; cle_publique()"
 VIDE=$("$VENV/bin/python" manage.py shell -c "from commandes.models import Joueur, Commande; print(int(not Joueur.objects.exists() and not Commande.objects.exists()))")
 if [ -f "$EXPORT" ] && [ "$VIDE" = "1" ]; then
   "$VENV/bin/python" manage.py loaddata "$EXPORT"

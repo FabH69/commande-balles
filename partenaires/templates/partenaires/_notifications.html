@@ -1,0 +1,84 @@
+{% load partenaires_extras %}{% cle_push as cle_push %}{# Carte « Notifications sur ce téléphone ». discret=True : masquée une fois activées. #}
+<section class="carte" id="notif" data-discret="{{ discret|yesno:'1,0' }}" hidden>
+  <h3>Notifications</h3>
+  <p id="notif-texte" style="margin:4px 0 0"></p>
+  <ol class="etapes" id="notif-ios" hidden>
+    <li>Ouvre ce site dans <b>Safari</b>.</li>
+    <li>Touche le bouton <b>Partager</b> (le carré avec une flèche vers le haut).</li>
+    <li>Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.</li>
+    <li>Ouvre l'appli <b>Partenaire</b> depuis sa nouvelle icône et reviens ici.</li>
+  </ol>
+  <div class="actions">
+    <button type="button" class="btn" id="notif-activer" hidden>Activer les notifications</button>
+    <button type="button" class="btn sec" id="notif-essai" hidden>Tester</button>
+    <button type="button" class="btn sec" id="notif-couper" hidden>Désactiver</button>
+  </div>
+</section>
+<script>
+(function () {
+  var carte = document.getElementById('notif'), texte = document.getElementById('notif-texte');
+  var bActiver = document.getElementById('notif-activer'), bEssai = document.getElementById('notif-essai'), bCouper = document.getElementById('notif-couper');
+  var discret = carte.dataset.discret === '1', CLE = "{{ cle_push }}", CSRF = "{{ csrf_token }}";
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var installee = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  function montrer(msg, boutons) {
+    texte.textContent = msg;
+    bActiver.hidden = !boutons.activer; bEssai.hidden = !boutons.essai; bCouper.hidden = !boutons.couper;
+    carte.hidden = false;
+  }
+  function poster(url, corps) {
+    return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF}, body: JSON.stringify(corps || {})});
+  }
+  function cle(b64) {
+    var p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(s, function (c) { return c.charCodeAt(0); });
+  }
+  function etat() {
+    if (ios && !installee) {
+      document.getElementById('notif-ios').hidden = false;
+      return montrer("Sur iPhone, Apple demande d'abord d'ajouter l'appli à l'écran d'accueil :", {});
+    }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      return montrer("Ce navigateur ne reçoit pas les notifications. Sur Android, ouvre le site avec Chrome.", {});
+    }
+    if (/Firefox\//.test(navigator.userAgent)) {
+      return montrer("Les notifications ne passent pas avec Firefox. Ouvre le site avec Chrome pour être prévenu des messages.", {});
+    }
+    if (Notification.permission === 'denied') {
+      return montrer("Tu as refusé les notifications. Pour les remettre : réglages du téléphone, puis Notifications, puis autorise ce site ou l'appli Partenaire.", {});
+    }
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (ab) {
+      if (ab) {
+        poster("{% url 'partenaires:push_abonner' %}", ab.toJSON());  // garde l'abonnement à jour côté site
+        if (discret) { carte.hidden = true; return; }
+        montrer("Activées sur ce téléphone : tu es prévenu à chaque nouveau message, même appli fermée.", {essai: true, couper: true});
+      } else {
+        montrer("Active-les pour être prévenu d'un nouveau message, même quand l'appli est fermée.", {activer: true});
+      }
+    });
+  }
+  bActiver.addEventListener('click', function () {
+    bActiver.disabled = true;
+    Notification.requestPermission().then(function (p) {
+      if (p !== 'granted') return etat();
+      return navigator.serviceWorker.ready
+        .then(function (reg) { return reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: cle(CLE)}); })
+        .then(function (ab) { return poster("{% url 'partenaires:push_abonner' %}", ab.toJSON()); })
+        .then(function () { discret = false; etat(); });
+    }).catch(function () { montrer("L'activation n'a pas marché. Réessaie dans un moment.", {activer: true}); })
+      .then(function () { bActiver.disabled = false; });
+  });
+  bEssai.addEventListener('click', function () {
+    poster("{% url 'partenaires:push_essai' %}").then(function (r) { return r.json(); }).then(function (d) {
+      texte.textContent = d.envoyes ? "Notification envoyée : elle doit arriver dans quelques secondes." : "Le site n'a pas pu joindre ton téléphone. Désactive puis réactive les notifications.";
+    });
+  });
+  bCouper.addEventListener('click', function () {
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (ab) {
+      if (!ab) return;
+      return poster("{% url 'partenaires:push_desabonner' %}", {endpoint: ab.endpoint}).then(function () { return ab.unsubscribe(); });
+    }).then(etat);
+  });
+  etat();
+})();
+</script>
