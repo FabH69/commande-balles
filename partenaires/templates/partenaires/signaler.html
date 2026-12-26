@@ -6,6 +6,9 @@
 <p class="doux">Ton signalement est lu par les responsables du club. {{ lui.nom }} ne sait pas qui l'a signalé.</p>
 <form method="post" class="carte">{% csrf_token %}
   {% for f in form %}{% include "partenaires/_champ.html" %}{% endfor %}
-  <button class="btn plein">Envoyer le signalement</button>
+  <div class="actions">
+    <button class="btn">Envoyer le signalement</button>
+    <a class="btn sec" href="{% url 'partenaires:conversation' lui.pk %}">Annuler</a>
+  </div>
 </form>
 {% endblock %}

@@ -315,6 +315,12 @@ class MessagerieTests(TestCase):
         self.assertEqual(AbonnementPush.objects.count(), 1)
 
     def test_bloquer(self):
+        # Écran de confirmation avec Annuler : rien n'est bloqué tant qu'on n'a pas confirmé
+        page = self.client.get(reverse("partenaires:bloquer", args=[self.lui.pk]))
+        self.assertContains(page, "Annuler")
+        self.assertContains(page, f'href="{self.url()}"')
+        self.assertFalse(Blocage.objects.exists())
+        self.assertContains(self.client.get(reverse("partenaires:signaler", args=[self.lui.pk])), "Annuler")
         self.client.post(reverse("partenaires:bloquer", args=[self.lui.pk]))
         self.assertTrue(Blocage.objects.filter(par=self.moi, bloque=self.lui).exists())
         self.assertEqual(self.ecrire(ajax=True).status_code, 400)
