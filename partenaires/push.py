@@ -58,7 +58,11 @@ def _contact():
 
 def envoyer(profil, titre, texte, url, tag=None):
     """Envoie la notification à tous les appareils du joueur. Renvoie le nombre d'envois réussis."""
-    from pywebpush import WebPushException, webpush
+    try:
+        from pywebpush import WebPushException, webpush
+    except ImportError:
+        logger.warning("pywebpush absent : relancez deploiement/installer_pythonanywhere.sh")
+        return 0
 
     from .models import AbonnementPush
 

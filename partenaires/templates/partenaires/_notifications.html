@@ -34,6 +34,7 @@
     return Uint8Array.from(s, function (c) { return c.charCodeAt(0); });
   }
   function etat() {
+    if (!CLE) return montrer("Les notifications ne sont pas encore prêtes sur le site. Reviens plus tard.", {});
     if (ios && !installee) {
       document.getElementById('notif-ios').hidden = false;
       return montrer("Sur iPhone, Apple demande d'abord d'ajouter l'appli à l'écran d'accueil :", {});
