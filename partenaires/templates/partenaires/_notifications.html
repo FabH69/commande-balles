@@ -1,15 +1,12 @@
-{% load partenaires_extras %}{% cle_push as cle_push %}{# Carte « Notifications sur ce téléphone ». discret=True : masquée une fois activées. #}
+{% load partenaires_extras %}{% cle_push as cle_push %}{# Carte « Notifications ». discret=True : masquée une fois activées. Les étapes s'adaptent à l'appareil et au navigateur. #}
 <section class="carte" id="notif" data-discret="{{ discret|yesno:'1,0' }}" hidden>
   <h3>Notifications</h3>
   <p id="notif-texte" style="margin:4px 0 0"></p>
-  <ol class="etapes" id="notif-ios" hidden>
-    <li>Ouvre ce site dans <b>Safari</b>.</li>
-    <li>Touche le bouton <b>Partager</b> (le carré avec une flèche vers le haut).</li>
-    <li>Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.</li>
-    <li>Ouvre l'appli <b>Partenaire</b> depuis sa nouvelle icône et reviens ici.</li>
-  </ol>
+  <ol class="etapes" id="notif-etapes" hidden></ol>
+  <p class="doux" id="notif-aide" hidden></p>
   <div class="actions">
     <button type="button" class="btn" id="notif-activer" hidden>Activer les notifications</button>
+    <button type="button" class="btn sec" id="notif-revoir" hidden>C'est fait, vérifier</button>
     <button type="button" class="btn sec" id="notif-essai" hidden>Tester</button>
     <button type="button" class="btn sec" id="notif-couper" hidden>Désactiver</button>
   </div>
@@ -17,15 +14,64 @@
 <script>
 (function () {
   var carte = document.getElementById('notif'), texte = document.getElementById('notif-texte');
-  var bActiver = document.getElementById('notif-activer'), bEssai = document.getElementById('notif-essai'), bCouper = document.getElementById('notif-couper');
+  var liste = document.getElementById('notif-etapes'), aide = document.getElementById('notif-aide');
+  var b = {activer: document.getElementById('notif-activer'), revoir: document.getElementById('notif-revoir'),
+           essai: document.getElementById('notif-essai'), couper: document.getElementById('notif-couper')};
   var discret = carte.dataset.discret === '1', CLE = "{{ cle_push }}", CSRF = "{{ csrf_token }}";
-  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var ua = navigator.userAgent;
+  var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var android = /Android/.test(ua);
+  var firefox = /Firefox\/|FxiOS/.test(ua);
+  var edge = /Edg\//.test(ua);
+  var mac = !ios && /Macintosh/.test(ua);
+  var safariMac = mac && /Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\//.test(ua);
   var installee = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  function montrer(msg, boutons) {
+  var mobile = ios || android;
+  var nav = edge ? 'Edge' : 'Chrome';
+
+  function montrer(msg, etapes, boutons, note) {
     texte.textContent = msg;
-    bActiver.hidden = !boutons.activer; bEssai.hidden = !boutons.essai; bCouper.hidden = !boutons.couper;
+    liste.innerHTML = '';
+    (etapes || []).forEach(function (e) { var li = document.createElement('li'); li.innerHTML = e; liste.appendChild(li); });
+    liste.hidden = !(etapes && etapes.length);
+    aide.textContent = note || ''; aide.hidden = !note;
+    Object.keys(b).forEach(function (k) { b[k].hidden = !(boutons || {})[k]; });
     carte.hidden = false;
   }
+
+  // Étapes pour réautoriser après un refus, selon l'appareil.
+  function etapesRefus() {
+    if (ios) return [
+      "Ouvre l'appli <b>Réglages</b> de l'iPhone, puis <b>Notifications</b>.",
+      "Touche <b>Partenaire</b> dans la liste et active <b>Autoriser les notifications</b>.",
+      "Reviens ici et touche <b>C'est fait, vérifier</b>.",
+      "Si Partenaire n'est pas dans la liste : supprime l'icône de l'écran d'accueil, rajoute-la depuis Safari, rouvre-la et touche <b>Autoriser</b> quand elle le demande."];
+    if (android && installee) return [
+      "Ouvre les <b>Paramètres</b> du téléphone, puis <b>Applications</b>.",
+      "Touche <b>Partenaire</b> (ou <b>Chrome</b>), puis <b>Notifications</b>, et active-les.",
+      "Reviens ici et touche <b>C'est fait, vérifier</b>."];
+    if (android) return [
+      "Touche l'icône à gauche de l'adresse du site, en haut de l'écran.",
+      "Touche <b>Autorisations</b> (ou <b>Paramètres du site</b>), puis <b>Notifications</b>, et choisis <b>Autoriser</b>.",
+      "Vérifie aussi que Chrome a le droit d'envoyer des notifications : <b>Paramètres</b> du téléphone, <b>Applications</b>, <b>Chrome</b>, <b>Notifications</b>.",
+      "Reviens ici et touche <b>C'est fait, vérifier</b>."];
+    if (safariMac) return [
+      "Dans la barre de menus, ouvre <b>Safari</b>, puis <b>Réglages</b>, onglet <b>Sites web</b>.",
+      "À gauche, choisis <b>Notifications</b>, puis mets ce site sur <b>Autoriser</b>.",
+      "Reviens ici et clique sur <b>C'est fait, vérifier</b>."];
+    return [
+      "Clique sur l'icône juste à gauche de l'adresse <b>" + location.host + "</b>, en haut de la fenêtre.",
+      "Mets <b>Notifications</b> sur <b>Autoriser</b>. Si la ligne n'y est pas, ouvre <b>" + (edge ? "Autorisations pour ce site" : "Paramètres du site") + "</b> : tu l'y trouveras.",
+      "Reviens ici et clique sur <b>C'est fait, vérifier</b> (ou recharge la page avec F5)."];
+  }
+
+  function noteOrdinateur() {
+    if (mobile) return '';
+    var systeme = mac ? "Réglages Système, Notifications : " + (safariMac ? "Safari" : nav) + " doit être autorisé"
+                      : "Paramètres de Windows, Système, Notifications : " + nav + " doit être activé et « Ne pas déranger » coupé";
+    return "Rien ne s'affiche ? Vérifie dans " + systeme + ". Ce réglage ne vaut que pour cet ordinateur : active-les aussi depuis ton téléphone.";
+  }
+
   function poster(url, corps) {
     return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF}, body: JSON.stringify(corps || {})});
   }
@@ -33,53 +79,68 @@
     var p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/'));
     return Uint8Array.from(s, function (c) { return c.charCodeAt(0); });
   }
+
   function etat() {
-    if (!CLE) return montrer("Les notifications ne sont pas encore prêtes sur le site. Reviens plus tard.", {});
-    if (ios && !installee) {
-      document.getElementById('notif-ios').hidden = false;
-      return montrer("Sur iPhone, Apple demande d'abord d'ajouter l'appli à l'écran d'accueil :", {});
-    }
+    if (!CLE) return montrer("Les notifications ne sont pas encore prêtes sur le site. Reviens plus tard.");
+    if (firefox) return montrer("Les notifications ne passent pas avec Firefox.", [
+      mobile ? "Ouvre ce site avec <b>" + (ios ? "Safari" : "Chrome") + "</b>." : "Ouvre ce site avec <b>Chrome</b> ou <b>Edge</b>.",
+      "Connecte-toi, va dans <b>Profil</b> et clique sur <b>Activer les notifications</b>."]);
+    if (ios && !installee) return montrer("Sur iPhone, Apple demande d'abord d'ajouter l'appli à l'écran d'accueil :", [
+      "Ouvre ce site dans <b>Safari</b>.",
+      "Touche le bouton <b>Partager</b> (le carré avec une flèche vers le haut).",
+      "Choisis <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.",
+      "Ouvre l'appli <b>Partenaire</b> depuis sa nouvelle icône, va dans <b>Profil</b> et touche <b>Activer les notifications</b>."]);
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-      return montrer("Ce navigateur ne reçoit pas les notifications. Sur Android, ouvre le site avec Chrome.", {});
-    }
-    if (/Firefox\//.test(navigator.userAgent)) {
-      return montrer("Les notifications ne passent pas avec Firefox. Ouvre le site avec Chrome pour être prévenu des messages.", {});
+      return montrer("Ce navigateur ne reçoit pas les notifications.", [
+        mobile ? "Ouvre ce site avec <b>Chrome</b>." : "Ouvre ce site avec <b>Chrome</b> ou <b>Edge</b>, à jour.",
+        "Va dans <b>Profil</b> et clique sur <b>Activer les notifications</b>."]);
     }
     if (Notification.permission === 'denied') {
-      return montrer("Tu as refusé les notifications. Pour les remettre : réglages du téléphone, puis Notifications, puis autorise ce site ou l'appli Partenaire.", {});
+      return montrer("Les notifications sont bloquées pour ce site sur " + (mobile ? "ce téléphone" : "cet ordinateur") + ". Pour les débloquer :",
+                     etapesRefus(), {revoir: true}, noteOrdinateur());
     }
     navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (ab) {
       if (ab) {
         poster("{% url 'partenaires:push_abonner' %}", ab.toJSON());  // garde l'abonnement à jour côté site
         if (discret) { carte.hidden = true; return; }
-        montrer("Activées sur ce téléphone : tu es prévenu à chaque nouveau message, même appli fermée.", {essai: true, couper: true});
+        montrer("Activées sur " + (mobile ? "ce téléphone" : "cet ordinateur") + " : tu es prévenu à chaque nouveau message, même appli fermée.",
+                [], {essai: true, couper: true}, noteOrdinateur());
       } else {
-        montrer("Active-les pour être prévenu d'un nouveau message, même quand l'appli est fermée.", {activer: true});
+        montrer("Pour être prévenu d'un nouveau message, même quand l'appli est fermée :", [
+          (mobile ? "Touche" : "Clique sur") + " <b>Activer les notifications</b> ci-dessous.",
+          mobile ? "Le téléphone te demande la permission : touche <b>Autoriser</b>."
+                 : "Une petite fenêtre s'ouvre près de l'adresse du site : clique sur <b>Autoriser</b>.",
+          (mobile ? "Touche" : "Clique sur") + " <b>Tester</b> : une notification doit arriver en quelques secondes."],
+          {activer: true}, mobile ? "" : "Ce réglage ne vaut que pour cet ordinateur : active-les aussi depuis ton téléphone.");
       }
     });
   }
-  bActiver.addEventListener('click', function () {
-    bActiver.disabled = true;
+
+  b.activer.addEventListener('click', function () {
+    b.activer.disabled = true;
     Notification.requestPermission().then(function (p) {
       if (p !== 'granted') return etat();
       return navigator.serviceWorker.ready
         .then(function (reg) { return reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: cle(CLE)}); })
         .then(function (ab) { return poster("{% url 'partenaires:push_abonner' %}", ab.toJSON()); })
         .then(function () { discret = false; etat(); });
-    }).catch(function () { montrer("L'activation n'a pas marché. Réessaie dans un moment.", {activer: true}); })
-      .then(function () { bActiver.disabled = false; });
+    }).catch(function () { montrer("L'activation n'a pas marché. Réessaie dans un moment.", [], {activer: true}); })
+      .then(function () { b.activer.disabled = false; });
   });
-  bEssai.addEventListener('click', function () {
+  b.revoir.addEventListener('click', etat);
+  b.essai.addEventListener('click', function () {
     poster("{% url 'partenaires:push_essai' %}").then(function (r) { return r.json(); }).then(function (d) {
-      texte.textContent = d.envoyes ? "Notification envoyée : elle doit arriver dans quelques secondes." : "Le site n'a pas pu joindre ton téléphone. Désactive puis réactive les notifications.";
+      texte.textContent = d.envoyes ? "Notification envoyée : elle doit arriver dans quelques secondes." : "Le site n'a pas pu joindre cet appareil. Désactive puis réactive les notifications.";
     });
   });
-  bCouper.addEventListener('click', function () {
+  b.couper.addEventListener('click', function () {
     navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (ab) {
       if (!ab) return;
       return poster("{% url 'partenaires:push_desabonner' %}", {endpoint: ab.endpoint}).then(function () { return ab.unsubscribe(); });
     }).then(etat);
   });
+  // Quand on revient sur la page après avoir changé un réglage, on revérifie tout seul.
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') etat(); });
   etat();
 })();
 </script>
