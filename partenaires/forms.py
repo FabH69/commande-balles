@@ -15,9 +15,10 @@ class ProfilForm(forms.ModelForm):
 
     class Meta:
         model = Profil
-        fields = ["nom", "classement", "jeu", "format", "creneaux", "telephone"]
+        fields = ["nom", "classement", "club", "jeu", "format", "creneaux", "telephone"]
         widgets = {
             "jeu": forms.RadioSelect, "format": forms.RadioSelect,
+            "club": forms.TextInput(attrs={"placeholder": "AS Grézieu Tennis", "autocomplete": "off"}),
             "telephone": forms.TextInput(attrs={"type": "tel", "autocomplete": "tel", "placeholder": "06 00 00 00 00"}),
         }
         help_texts = {"classement": "Saisi par toi : mets ton classement FFT actuel."}
@@ -27,7 +28,7 @@ class InscriptionForm(ProfilForm):
     email = forms.EmailField(label="E-mail", help_text="Sert d'identifiant pour te connecter.")
     mot_de_passe = forms.CharField(label="Mot de passe", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
     majeur = forms.BooleanField(label="J'ai 18 ans ou plus")
-    accord = forms.BooleanField(label="J'accepte que mon prénom, mon classement et mes créneaux soient visibles des membres du club")
+    accord = forms.BooleanField(label="J'accepte que mon prénom, mon classement, mon club et mes créneaux soient visibles des membres du club")
 
     class Meta(ProfilForm.Meta):
         fields = ["email", "mot_de_passe", *ProfilForm.Meta.fields]

@@ -19,9 +19,9 @@ class InvitationAdmin(admin.ModelAdmin):
 
 @admin.register(Profil)
 class ProfilAdmin(admin.ModelAdmin):
-    list_display = ["nom", "classement", "jeu", "format", "telephone", "actif", "cree_le"]
-    list_filter = ["actif", "jeu", "format"]
-    search_fields = ["nom", "telephone", "user__email"]
+    list_display = ["nom", "classement", "club", "jeu", "format", "telephone", "actif", "cree_le"]
+    list_filter = ["actif", "club", "jeu", "format"]
+    search_fields = ["nom", "club", "telephone", "user__email"]
 
 
 class ParticipationInline(admin.TabularInline):
