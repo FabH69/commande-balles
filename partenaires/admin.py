@@ -7,8 +7,8 @@ from .models import AbonnementPush, Annonce, Blocage, Invitation, Participation,
 
 
 def lien_complet(request, code):
-    """Adresse complète du lien d'inscription (https://site/partenaires/inscription/CODE/)."""
-    chemin = reverse("partenaires:inscription", args=[code])
+    """Adresse complète du lien d'inscription, forme courte (https://site/rejoindre/CODE/)."""
+    chemin = reverse("rejoindre", args=[code])
     hote = request.get_host()
     local = hote.split(":")[0] in ("127.0.0.1", "localhost", "testserver")
     schema = "https" if (request.is_secure() or not local) else request.scheme

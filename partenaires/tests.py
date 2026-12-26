@@ -381,8 +381,27 @@ class LienInscriptionAdminTests(TestCase):
         admin_user = User.objects.create_superuser("admin", "a@example.com", "x")
         self.client.force_login(admin_user)
         inv = Invitation.objects.create(libelle="Lien du club")
-        attendu = f"/partenaires/inscription/{inv.code}/"
+        attendu = f"/rejoindre/{inv.code}/"
         for url in ["/admin/partenaires/invitation/", f"/admin/partenaires/invitation/{inv.pk}/change/"]:
             r = self.client.get(url, HTTP_HOST="fabh69.pythonanywhere.com")
             self.assertContains(r, f'value="https://fabh69.pythonanywhere.com{attendu}"')
             self.assertContains(r, "Copier</button>")
+
+
+@override_settings(ALLOWED_HOSTS=["fabh69.pythonanywhere.com"])
+class LienCourtTests(TestCase):
+    def test_adresse_courte_et_ancienne_adresse(self):
+        inv = Invitation.objects.create(code="grezieu-2027")
+        for url in ["/rejoindre/grezieu-2027/", "/partenaires/inscription/grezieu-2027/"]:
+            r = self.client.get(url, HTTP_HOST="fabh69.pythonanywhere.com")
+            self.assertContains(r, 'property="og:title"')
+            self.assertContains(r, "https://fabh69.pythonanywhere.com/static/partenaires/icone-512.png")
+        inv.active = False
+        inv.save()
+        self.assertEqual(self.client.get("/rejoindre/grezieu-2027/", HTTP_HOST="fabh69.pythonanywhere.com").status_code, 404)
+
+    def test_mot_du_lien_trop_court_refuse(self):
+        from django.core.exceptions import ValidationError
+
+        with self.assertRaises(ValidationError):
+            Invitation(code="ab").full_clean()
