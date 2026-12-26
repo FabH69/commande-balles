@@ -1,10 +1,16 @@
+import hashlib
+import hmac
 import json
+import os
 import shutil
+import urllib.error
 import tempfile
 from datetime import time, timedelta
 from pathlib import Path
 from unittest import mock
 
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -161,6 +167,20 @@ class AnnonceTests(TestCase):
         self.assertEqual(r.context["joueurs"], [])
 
 
+def dechiffrer(corps, cle_tel, auth):
+    """Ce que fait le téléphone à la réception (RFC 8291), pour vérifier le chiffrement."""
+    sel, idlen = corps[:16], corps[20]
+    as_public, chiffre = corps[21:21 + idlen], corps[21 + idlen:]
+    ua_public = push._octets_publics(cle_tel.public_key())
+    partage = cle_tel.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), as_public))
+    h = lambda k, d: hmac.new(k, d, hashlib.sha256).digest()  # noqa: E731
+    ikm = h(h(auth, partage), b"WebPush: info\x00" + ua_public + as_public + b"\x01")
+    prk = h(sel, ikm)
+    clair = AESGCM(h(prk, b"Content-Encoding: aes128gcm\x00\x01")[:16]).decrypt(
+        h(prk, b"Content-Encoding: nonce\x00\x01")[:12], chiffre, None)
+    return clair.rstrip(b"\x00")[:-1].decode()
+
+
 class MessagerieTests(TestCase):
     def setUp(self):
         self.moi = joueur("Paul")
@@ -171,9 +191,9 @@ class MessagerieTests(TestCase):
         reglage = override_settings(WEBPUSH_CLE=Path(dossier) / "cle.pem")
         reglage.enable()
         self.addCleanup(reglage.disable)
-        push._vapid.cache_clear()
-        self.addCleanup(push._vapid.cache_clear)
-        envoi = mock.patch("pywebpush.webpush")
+        push._cle_privee.cache_clear()
+        self.addCleanup(push._cle_privee.cache_clear)
+        envoi = mock.patch("partenaires.push._poster", return_value=201)
         self.webpush = envoi.start()
         self.addCleanup(envoi.stop)
 
@@ -212,13 +232,14 @@ class MessagerieTests(TestCase):
         self.assertFalse(Message.objects.filter(lu_le__isnull=True).exists())
 
     def test_notification_seulement_si_conversation_fermee(self):
-        AbonnementPush.objects.create(profil=self.lui, endpoint="https://fcm.googleapis.com/fcm/send/abc",
-                                      p256dh="BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U", auth="tBHItJI5svbpez7KI4CCXg")
+        cle_tel, auth = self.abonner()
         self.ecrire()
         self.assertEqual(self.webpush.call_count, 1)
-        envoi = self.webpush.call_args
-        self.assertIn("Paul", envoi.kwargs["data"])
-        self.assertEqual(envoi.args[0]["endpoint"], "https://fcm.googleapis.com/fcm/send/abc")
+        endpoint, corps, entetes = self.webpush.call_args.args
+        self.assertEqual(endpoint, "https://fcm.googleapis.com/fcm/send/abc")
+        self.assertEqual(entetes["Content-Encoding"], "aes128gcm")
+        self.assertTrue(entetes["Authorization"].startswith("vapid t="))
+        self.assertEqual(json.loads(dechiffrer(corps, cle_tel, auth))["titre"], "Paul")
         # Camille a la conversation ouverte : pas de notification, la page se met à jour seule
         self.client.force_login(self.lui.user)
         self.client.get(reverse("partenaires:nouveaux", args=[self.moi.pk]))
@@ -226,16 +247,23 @@ class MessagerieTests(TestCase):
         self.ecrire("encore")
         self.assertEqual(self.webpush.call_count, 1)
 
+    def abonner(self, endpoint="https://fcm.googleapis.com/fcm/send/abc"):
+        """Abonnement d'un faux téléphone : renvoie sa clé privée et son secret, pour déchiffrer."""
+        cle_tel, auth = ec.generate_private_key(ec.SECP256R1()), os.urandom(16)
+        AbonnementPush.objects.create(profil=self.lui, endpoint=endpoint, auth=push.b64(auth),
+                                      p256dh=push.b64(push._octets_publics(cle_tel.public_key())))
+        return cle_tel, auth
+
     def test_abonnement_expire_supprime(self):
-        from pywebpush import WebPushException
-        ab = AbonnementPush.objects.create(profil=self.lui, endpoint="https://web.push.apple.com/xyz", p256dh="k", auth="a")
-        self.webpush.side_effect = WebPushException("parti", response=mock.Mock(status_code=410))
+        self.abonner("https://web.push.apple.com/xyz")
+        ab = AbonnementPush.objects.get()
+        self.webpush.side_effect = urllib.error.HTTPError(ab.endpoint, 410, "Gone", {}, None)
         self.ecrire()
         self.assertTrue(Message.objects.exists())
         self.assertFalse(AbonnementPush.objects.filter(pk=ab.pk).exists())
 
     def test_erreur_reseau_ne_bloque_pas_le_message(self):
-        AbonnementPush.objects.create(profil=self.lui, endpoint="https://fcm.googleapis.com/x", p256dh="k", auth="a")
+        self.abonner()
         self.webpush.side_effect = OSError("proxy")
         self.assertEqual(self.ecrire(ajax=True).status_code, 200)
         self.assertEqual(AbonnementPush.objects.count(), 1)
@@ -293,7 +321,7 @@ class MessagerieTests(TestCase):
     def test_cle_publique_stable(self):
         cle = push.cle_publique()
         self.assertEqual(len(cle), 87)  # point P-256 non compressé, base64url sans « = »
-        push._vapid.cache_clear()
+        push._cle_privee.cache_clear()
         self.assertEqual(push.cle_publique(), cle)
         self.client.force_login(self.moi.user)
         self.assertContains(self.client.get(reverse("partenaires:profil")), cle)
