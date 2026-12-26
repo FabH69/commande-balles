@@ -1,7 +1,28 @@
 from django.contrib import admin
+from django.urls import reverse
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 
 from .models import AbonnementPush, Annonce, Blocage, Invitation, Participation, Profil, Signalement
+
+
+def lien_complet(request, code):
+    """Adresse complète du lien d'inscription (https://site/partenaires/inscription/CODE/)."""
+    chemin = reverse("partenaires:inscription", args=[code])
+    hote = request.get_host()
+    local = hote.split(":")[0] in ("127.0.0.1", "localhost", "testserver")
+    schema = "https" if (request.is_secure() or not local) else request.scheme
+    return f"{schema}://{hote}{chemin}"
+
+
+BOUTON_COPIER = (
+    '<button type="button" class="button" style="margin-left:8px;padding:4px 10px" '
+    "onclick=\"var b=this,t=b.previousElementSibling;t.select();"
+    "(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject())"
+    ".catch(function(){document.execCommand('copy')})"
+    ".finally(function(){b.textContent='Copié ✓';setTimeout(function(){b.textContent='Copier'},2000)});\">"
+    "Copier</button>"
+)
 
 
 @admin.register(Invitation)
@@ -10,11 +31,23 @@ class InvitationAdmin(admin.ModelAdmin):
     readonly_fields = ["lien"]
     fields = ["libelle", "active", "code", "lien"]
 
+    def get_queryset(self, request):
+        # Garde la requête pour connaître l'adresse du site dans la colonne « lien ».
+        self._requete = request
+        return super().get_queryset(request)
+
     @admin.display(description="Lien à donner aux joueurs")
     def lien(self, obj):
         if not obj.pk:
             return "Enregistrez pour obtenir le lien."
-        return format_html("<code>/partenaires/inscription/{}/</code> (à ajouter après l'adresse du site)", obj.code)
+        url = lien_complet(self._requete, obj.code)
+        champ = format_html(
+            '<input type="text" readonly value="{}" size="{}" onclick="this.select()" '
+            'style="font-family:monospace;width:auto;max-width:none">',
+            url,
+            len(url) + 2,
+        )
+        return mark_safe(f'<span style="white-space:nowrap">{champ}{BOUTON_COPIER}</span>')
 
 
 @admin.register(Profil)

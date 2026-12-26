@@ -343,3 +343,18 @@ class MessagerieTests(TestCase):
         self.assertEqual(push.cle_publique(), cle)
         self.client.force_login(self.moi.user)
         self.assertContains(self.client.get(reverse("partenaires:profil")), cle)
+
+
+@override_settings(ALLOWED_HOSTS=["fabh69.pythonanywhere.com"])
+class LienInscriptionAdminTests(TestCase):
+    def test_lien_complet_et_bouton_copier(self):
+        from django.contrib.auth.models import User
+
+        admin_user = User.objects.create_superuser("admin", "a@example.com", "x")
+        self.client.force_login(admin_user)
+        inv = Invitation.objects.create(libelle="Lien du club")
+        attendu = f"/partenaires/inscription/{inv.code}/"
+        for url in ["/admin/partenaires/invitation/", f"/admin/partenaires/invitation/{inv.pk}/change/"]:
+            r = self.client.get(url, HTTP_HOST="fabh69.pythonanywhere.com")
+            self.assertContains(r, f'value="https://fabh69.pythonanywhere.com{attendu}"')
+            self.assertContains(r, "Copier</button>")
