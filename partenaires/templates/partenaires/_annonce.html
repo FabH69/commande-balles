@@ -6,7 +6,7 @@
   </div>
   <div class="tags">
     <span class="tag o">{{ a.get_jeu_display }}</span><span class="tag">{{ a.get_format_display }}</span>
-    {% if a.annulee %}<span class="tag r">Annulée</span>{% elif a.pourvue %}<span class="tag">Pourvue</span>{% else %}<span class="tag">{{ a.places_libres }} place{{ a.places_libres|pluralize }} libre{{ a.places_libres|pluralize }}</span>{% endif %}
+    {% if a.annulee %}<span class="tag r">Annulée</span>{% elif a.pourvue %}<span class="tag">Pourvue</span>{% else %}<span class="tag pl"><span class="bp" aria-hidden="true">{% for libre in a|balles %}<i{% if not libre %} class="x"{% endif %}></i>{% endfor %}</span>{{ a.places_libres }} place{{ a.places_libres|pluralize }} libre{{ a.places_libres|pluralize }}</span>{% endif %}
   </div>
   {% if a.note %}<p class="note">{{ a.note }}</p>{% endif %}
   {% with ps=a.participations.all %}
