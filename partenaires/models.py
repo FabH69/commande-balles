@@ -263,3 +263,65 @@ class AbonnementPush(models.Model):
 
     def __str__(self):
         return f"{self.profil.nom} · {self.appareil[:40]}"
+
+
+# ---------- Annonces de vente de matériel ----------
+
+class Vente(models.Model):
+    """Matériel de tennis qu'un joueur vend (ou donne) aux autres membres."""
+
+    class Categorie(models.TextChoices):
+        RAQUETTE = "raquette", "Raquette"
+        CORDAGE = "cordage", "Cordage, grips"
+        CHAUSSURES = "chaussures", "Chaussures"
+        VETEMENTS = "vetements", "Vêtements"
+        SAC = "sac", "Sac"
+        BALLES = "balles", "Balles"
+        AUTRE = "autre", "Autre"
+
+    class Etat(models.TextChoices):
+        NEUF = "neuf", "Neuf"
+        TRES_BON = "tres_bon", "Très bon état"
+        BON = "bon", "Bon état"
+        USE = "use", "Usé"
+
+    auteur = models.ForeignKey(Profil, on_delete=models.CASCADE, related_name="ventes", verbose_name="vendeur")
+    titre = models.CharField("quoi", max_length=80, help_text="Par exemple : Babolat Pure Drive 2021, grip 2.")
+    categorie = models.CharField("catégorie", max_length=12, choices=Categorie.choices, default=Categorie.RAQUETTE)
+    etat = models.CharField("état", max_length=10, choices=Etat.choices, default=Etat.BON)
+    prix = models.PositiveIntegerField("prix (€)", help_text="Mets 0 pour le donner.")
+    description = models.TextField(max_length=1000, blank=True,
+                                   help_text="Taille, poids, cordage, nombre de parties… Le paiement et la remise se règlent entre vous.")
+    vendu = models.BooleanField(default=False)
+    retiree = models.BooleanField("retirée", default=False, help_text="Cochez pour masquer l'annonce (contenu déplacé…).")
+    cree_le = models.DateTimeField("publiée le", auto_now_add=True)
+
+    class Meta:
+        ordering = ["vendu", "-cree_le"]
+        verbose_name = "annonce de matériel"
+        verbose_name_plural = "annonces de matériel"
+
+    def __str__(self):
+        return f"{self.titre} · {self.prix_affiche}"
+
+    @property
+    def prix_affiche(self):
+        return "À donner" if self.prix == 0 else f"{self.prix} €"
+
+    @property
+    def premiere_photo(self):
+        photos = list(self.photos.all())
+        return photos[0] if photos else None
+
+
+class PhotoVente(models.Model):
+    """Photo gardée dans la base (pas de dossier « media » à configurer sur l'hébergement)."""
+
+    vente = models.ForeignKey(Vente, on_delete=models.CASCADE, related_name="photos")
+    donnees = models.BinaryField()
+    type_mime = models.CharField(max_length=20, default="image/jpeg")
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "photo"

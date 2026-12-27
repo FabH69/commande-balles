@@ -17,7 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import push
-from .models import AbonnementPush, Annonce, Blocage, Invitation, Message, Participation, Profil, Signalement
+from .models import AbonnementPush, Annonce, Blocage, Invitation, Message, Participation, PhotoVente, Profil, Signalement, Vente
 
 
 def joueur(nom, cl="30/1", staff=False, creneaux=None):
@@ -411,3 +411,85 @@ class LienCourtTests(TestCase):
 
         with self.assertRaises(ValidationError):
             Invitation(code="ab").full_clean()
+
+
+JPEG = b"\xff\xd8\xff\xe0" + b"0" * 200
+
+
+class VenteMaterielTests(TestCase):
+    def setUp(self):
+        self.lea, self.tom = joueur("Lea"), joueur("Tom")
+        self.client.force_login(self.lea.user)
+
+    def photo(self, nom="r.jpg", contenu=JPEG):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile(nom, contenu, content_type="image/jpeg")
+
+    def publier(self, **kw):
+        d = {"titre": "Pure Drive grip 2", "categorie": "raquette", "etat": "bon", "prix": "40", "description": "Cordée en 2025"}
+        d.update(kw)
+        return self.client.post(reverse("partenaires:vendre"), d)
+
+    def test_publier_avec_photos(self):
+        r = self.publier(photos=[self.photo(), self.photo("b.jpg")])
+        v = Vente.objects.get()
+        self.assertRedirects(r, reverse("partenaires:vente", args=[v.pk]) + "?nouvelle=1")
+        self.assertEqual((v.auteur, v.prix, v.photos.count()), (self.lea, 40, 2))
+        r = self.client.get(reverse("partenaires:photo_vente", args=[v.photos.first().pk]))
+        self.assertEqual((r["Content-Type"], r.content), ("image/jpeg", JPEG))
+
+    def test_photo_refusee_si_pas_une_image(self):
+        r = self.publier(photos=[self.photo("x.jpg", b"<html>")])
+        self.assertContains(r, "pas une photo")
+        self.assertFalse(Vente.objects.exists())
+
+    def test_trois_photos_maximum(self):
+        r = self.publier(photos=[self.photo() for _ in range(4)])
+        self.assertContains(r, "3 photos au maximum")
+
+    def test_liste_et_filtres(self):
+        Vente.objects.create(auteur=self.tom, titre="Sac Head", categorie="sac", prix=0)
+        Vente.objects.create(auteur=self.tom, titre="Vieille raquette", categorie="raquette", prix=10, vendu=True)
+        Vente.objects.create(auteur=self.tom, titre="Retirée", categorie="raquette", prix=10, retiree=True)
+        r = self.client.get(reverse("partenaires:materiel"))
+        self.assertContains(r, "Sac Head")
+        self.assertContains(r, "À donner")
+        self.assertNotContains(r, "Vieille raquette")
+        self.assertNotContains(r, "Retirée")
+        self.assertNotContains(self.client.get(reverse("partenaires:materiel") + "?f=raquette"), "Sac Head")
+        self.assertContains(self.client.get(reverse("partenaires:materiel") + "?f=donner"), "Sac Head")
+
+    def test_ecrire_au_vendeur_preremplit_le_message(self):
+        v = Vente.objects.create(auteur=self.tom, titre="Sac Head", categorie="sac", prix=15)
+        r = self.client.get(reverse("partenaires:vente", args=[v.pk]))
+        self.assertContains(r, "Écrire au vendeur")
+        self.assertNotContains(r, "C&#x27;est vendu")
+        r = self.client.get(r.context["ecrire"])
+        self.assertContains(r, "ton annonce « Sac Head » (15 €) m&#x27;intéresse")
+
+    def test_seul_le_vendeur_modifie(self):
+        v = Vente.objects.create(auteur=self.tom, titre="Sac Head", categorie="sac", prix=15)
+        self.assertEqual(self.client.get(reverse("partenaires:modifier_vente", args=[v.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("partenaires:vendu", args=[v.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("partenaires:supprimer_vente", args=[v.pk])).status_code, 404)
+
+    def test_modifier_retirer_photo_et_marquer_vendu(self):
+        self.publier(photos=[self.photo()])
+        v = Vente.objects.get()
+        p = v.photos.get()
+        self.client.post(reverse("partenaires:modifier_vente", args=[v.pk]), {
+            "titre": "Pure Drive", "categorie": "raquette", "etat": "tres_bon", "prix": "35",
+            "supprimer_photo": [str(p.pk)], "photos": [self.photo("n.jpg")]})
+        v.refresh_from_db()
+        self.assertEqual((v.titre, v.prix, v.photos.count()), ("Pure Drive", 35, 1))
+        self.assertFalse(PhotoVente.objects.filter(pk=p.pk).exists())
+        self.client.post(reverse("partenaires:vendu", args=[v.pk]))
+        v.refresh_from_db()
+        self.assertTrue(v.vendu)
+        self.assertContains(self.client.get(reverse("partenaires:materiel") + "?f=mes"), "Vendu")
+
+    def test_photos_reservees_aux_joueurs_connectes(self):
+        v = Vente.objects.create(auteur=self.tom, titre="Sac", categorie="sac", prix=5)
+        p = PhotoVente.objects.create(vente=v, donnees=JPEG)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("partenaires:photo_vente", args=[p.pk])).status_code, 302)

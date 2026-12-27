@@ -1,0 +1,59 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}{% if v %}Modifier{% else %}Vendre{% endif %} · Matériel{% endblock %}
+{% block contenu %}
+<h1>{% if v %}Modifier l'annonce{% else %}Vendre du matériel{% endif %}</h1>
+<form method="post" enctype="multipart/form-data" class="carte" id="form-vente">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% with f=form.titre %}{% include "partenaires/_champ.html" %}{% endwith %}
+  {% with f=form.categorie %}{% include "partenaires/_champ.html" %}{% endwith %}
+  {% with f=form.etat %}{% include "partenaires/_champ.html" %}{% endwith %}
+  {% with f=form.prix %}{% include "partenaires/_champ.html" %}{% endwith %}
+  {% with f=form.description %}{% include "partenaires/_champ.html" %}{% endwith %}
+  <div class="champ">
+    <label for="photos">Photos ({{ photos_max }} au maximum)</label>
+    {% if photos %}<div class="photos-edit">{% for p in photos %}<label><img src="{% url 'partenaires:photo_vente' p.pk %}" alt=""><span><input type="checkbox" name="supprimer_photo" value="{{ p.pk }}"> Retirer</span></label>{% endfor %}</div>{% endif %}
+    <input type="file" name="photos" id="photos" accept="image/*" multiple>
+    <div class="apercus" id="apercus"></div>
+    <div class="aide">Les photos sont réduites avant l'envoi, ça passe aussi en 4G.</div>
+    {% if erreur_photos %}<div class="erreur">{{ erreur_photos }}</div>{% endif %}
+  </div>
+  <button class="btn plein" id="envoyer">{% if v %}Enregistrer{% else %}Publier l'annonce{% endif %}</button>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+/* Réduit chaque photo à 1280 px (JPEG) dans le navigateur avant l'envoi : le site reste léger. */
+(function () {
+  var champ = document.getElementById('photos'), apercus = document.getElementById('apercus'),
+      form = document.getElementById('form-vente'), bouton = document.getElementById('envoyer'), reduites = null;
+  if (!window.DataTransfer || !HTMLCanvasElement.prototype.toBlob) return;
+  function reduire(f) {
+    return new Promise(function (ok) {
+      if (!/^image\//.test(f.type)) return ok(f);
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = function () {
+        var k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { ok(b ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', {type: 'image/jpeg'}) : f); }, 'image/jpeg', 0.82);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ok(f); };
+      img.src = url;
+    });
+  }
+  champ.addEventListener('change', function () {
+    var fichiers = Array.prototype.slice.call(champ.files, 0, {{ photos_max }});
+    apercus.innerHTML = ''; bouton.disabled = true; reduites = null;
+    Promise.all(fichiers.map(reduire)).then(function (liste) {
+      var dt = new DataTransfer();
+      liste.forEach(function (f) {
+        dt.items.add(f);
+        var i = document.createElement('img'); i.src = URL.createObjectURL(f); i.alt = ''; apercus.appendChild(i);
+      });
+      champ.files = dt.files; reduites = true; bouton.disabled = false;
+    });
+  });
+})();
+</script>
+{% endblock %}

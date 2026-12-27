@@ -1,0 +1,33 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}{{ v.titre }} · Matériel{% endblock %}
+{% block meta %}<meta property="og:title" content="{{ v.titre }} · {{ v.prix_affiche }}">{% endblock %}
+{% block contenu %}
+<p><a href="{% url 'partenaires:materiel' %}">← Matériel</a></p>
+<article class="carte{% if v.vendu %} grise{% endif %}">
+  {% if photos %}<div class="photos">{% for p in photos %}<img src="{% url 'partenaires:photo_vente' p.pk %}" alt="Photo {{ forloop.counter }} : {{ v.titre }}">{% endfor %}</div>{% endif %}
+  <div class="tete">
+    <h2 style="margin:4px 0 0">{{ v.titre }}</h2>
+    <span class="niv prix-gros">{% if v.vendu %}Vendu{% else %}{{ v.prix_affiche }}{% endif %}</span>
+  </div>
+  <div class="tags"><span class="tag o">{{ v.get_categorie_display }}</span><span class="tag">{{ v.get_etat_display }}</span><span class="tag">{{ v.cree_le|date:"j F" }}</span></div>
+  {% if v.description %}<p class="note" style="white-space:pre-wrap">{{ v.description }}</p>{% endif %}
+  <div class="joueur" style="margin-top:12px">
+    <span class="av">{{ v.auteur.initiale }}</span>
+    <span class="info"><b>{% if v.auteur_id == request.profil.pk %}Toi{% else %}{{ v.auteur.nom }}{% endif %}</b><span class="doux">{{ v.auteur.classement }}{% if v.auteur.club %} · {{ v.auteur.club }}{% endif %}</span></span>
+  </div>
+  <div class="actions">
+  {% if v.auteur_id == request.profil.pk %}
+    <a class="btn sec" href="{% url 'partenaires:modifier_vente' v.pk %}">Modifier</a>
+    <form class="inline" method="post" action="{% url 'partenaires:vendu' v.pk %}">{% csrf_token %}<button class="btn{% if v.vendu %} sec{% endif %}">{% if v.vendu %}Remettre en vente{% else %}C'est vendu{% endif %}</button></form>
+    {% if not v.vendu %}<a class="btn wa" href="{{ partage.lien }}" target="_blank" rel="noopener">Partager sur WhatsApp</a>{% endif %}
+  {% elif not v.vendu %}
+    <a class="btn plein" href="{{ ecrire }}">Écrire au vendeur</a>
+  {% endif %}
+  </div>
+  {% if v.auteur_id != request.profil.pk and not v.vendu %}<p class="doux">Le paiement et la remise se règlent entre vous, au club par exemple. Ton numéro n'est pas montré.</p>{% endif %}
+  {% if request.GET.nouvelle %}<div class="msg-texte">{{ partage.texte }}</div>{% endif %}
+</article>
+{% if v.auteur_id == request.profil.pk %}
+<div class="liens-bas"><form class="inline" method="post" action="{% url 'partenaires:supprimer_vente' v.pk %}" onsubmit="return confirm('Supprimer cette annonce ?')">{% csrf_token %}<button>Supprimer l'annonce</button></form></div>
+{% endif %}
+{% endblock %}

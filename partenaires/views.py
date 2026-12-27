@@ -9,7 +9,7 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, Q
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.template.loader import render_to_string
@@ -18,9 +18,9 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from . import push
-from .forms import AnnonceForm, InscriptionForm, ProfilForm, SignalementForm
+from .forms import PHOTOS_MAX, AnnonceForm, InscriptionForm, ProfilForm, SignalementForm, VenteForm, lire_photos
 from .models import (CLASSEMENTS, CRENEAUX, AbonnementPush, Annonce, Blocage, Conversation, Invitation, Message,
-                     Participation, Profil, Signalement)
+                     Participation, PhotoVente, Profil, Signalement, Vente)
 
 CONNEXION = "partenaires:connexion"
 
@@ -308,6 +308,7 @@ def conversation(request, pk):
         "lui": lui, "fil": fil, "dernier_id": fil[-1].pk if fil else 0,
         "interdit": _peut_ecrire(moi, lui),
         "je_bloque": Blocage.objects.filter(par=moi, bloque=lui).exists(),
+        "texte_initial": (request.GET.get("texte") or "")[:1000],
     })
 
 
@@ -425,3 +426,117 @@ def manifeste(request):
         "icons": [{"src": f"/{settings.STATIC_URL.strip('/')}/partenaires/icone-{t}.png", "sizes": f"{t}x{t}",
                    "type": "image/png", "purpose": "any maskable"} for t in (192, 512)],
     }, content_type="application/manifest+json")
+
+
+# ---------- Vente de matériel ----------
+
+def _ventes():
+    return Vente.objects.filter(retiree=False).select_related("auteur").prefetch_related(
+        Prefetch("photos", queryset=PhotoVente.objects.only("pk", "vente_id")))
+
+
+@joueur_requis
+def materiel(request):
+    moi = request.profil
+    filtre = request.GET.get("f", "tout")
+    ventes = _ventes()
+    if filtre == "mes":
+        ventes = ventes.filter(auteur=moi)
+    else:
+        ventes = ventes.filter(vendu=False, auteur__actif=True)
+        if filtre in Vente.Categorie.values:
+            ventes = ventes.filter(categorie=filtre)
+        elif filtre == "donner":
+            ventes = ventes.filter(prix=0)
+    filtres = [("tout", "Tout"), *Vente.Categorie.choices, ("donner", "À donner"), ("mes", "Mes ventes")]
+    return render(request, "partenaires/materiel.html", {"ventes": ventes, "filtre": filtre, "filtres": filtres})
+
+
+def _partage_vente(request, v):
+    texte = (
+        f"🎾 À vendre au club : {v.titre}\n"
+        f"{v.prix_affiche} · {v.get_etat_display()}"
+        + (f"\n{v.description[:200]}" if v.description else "")
+        + f"\n\nIntéressé ? 👉 {request.build_absolute_uri(reverse('partenaires:vente', args=[v.pk]))}"
+    )
+    return {"texte": texte, "lien": "https://wa.me/?text=" + quote(texte)}
+
+
+@joueur_requis
+def vente(request, pk):
+    v = get_object_or_404(_ventes(), pk=pk)
+    moi = request.profil
+    if v.auteur_id != moi.pk and not v.auteur.actif:
+        raise Http404
+    question = f"Bonjour, ton annonce « {v.titre} » ({v.prix_affiche}) m'intéresse. Elle est toujours disponible ?"
+    return render(request, "partenaires/vente.html", {
+        "v": v, "photos": v.photos.all(), "partage": _partage_vente(request, v),
+        "ecrire": reverse("partenaires:conversation", args=[v.auteur_id]) + "?texte=" + quote(question),
+    })
+
+
+def _enregistrer_vente(request, v=None):
+    moi = request.profil
+    form = VenteForm(request.POST or None, instance=v)
+    erreur_photos = ""
+    if request.method == "POST":
+        a_supprimer = set(request.POST.getlist("supprimer_photo")) if v else set()
+        restantes = [p for p in v.photos.all() if str(p.pk) not in a_supprimer] if v else []
+        photos, erreur_photos = lire_photos(request.FILES.getlist("photos"), deja=len(restantes))
+        if form.is_valid() and not erreur_photos:
+            with transaction.atomic():
+                nouvelle = form.save(commit=False)
+                if v is None:
+                    nouvelle.auteur = moi
+                nouvelle.save()
+                if v:
+                    nouvelle.photos.filter(pk__in=[p for p in a_supprimer if p.isdigit()]).delete()
+                PhotoVente.objects.bulk_create([PhotoVente(vente=nouvelle, donnees=o, type_mime=m) for o, m in photos])
+            if v is None:
+                messages.success(request, "Annonce publiée. Partage-la dans le groupe WhatsApp du club.")
+                return redirect(reverse("partenaires:vente", args=[nouvelle.pk]) + "?nouvelle=1")
+            messages.success(request, "Annonce modifiée.")
+            return redirect("partenaires:vente", pk=nouvelle.pk)
+    return render(request, "partenaires/vendre.html", {
+        "form": form, "v": v, "photos": v.photos.all() if v else [], "erreur_photos": erreur_photos,
+        "photos_max": PHOTOS_MAX,
+    })
+
+
+@joueur_requis
+def vendre(request):
+    return _enregistrer_vente(request)
+
+
+@joueur_requis
+def modifier_vente(request, pk):
+    return _enregistrer_vente(request, get_object_or_404(Vente, pk=pk, auteur=request.profil, retiree=False))
+
+
+@require_POST
+@joueur_requis
+def vendu(request, pk):
+    v = get_object_or_404(Vente, pk=pk, auteur=request.profil, retiree=False)
+    v.vendu = not v.vendu
+    v.save(update_fields=["vendu"])
+    messages.info(request, "Bravo, c'est vendu ! L'annonce n'apparaît plus dans la liste." if v.vendu
+                  else "L'annonce est de nouveau en vente.")
+    return redirect("partenaires:vente", pk=pk)
+
+
+@require_POST
+@joueur_requis
+def supprimer_vente(request, pk):
+    get_object_or_404(Vente, pk=pk, auteur=request.profil).delete()
+    messages.info(request, "Annonce supprimée.")
+    return redirect(reverse("partenaires:materiel") + "?f=mes")
+
+
+@require_GET
+@joueur_requis
+def photo_vente(request, pk):
+    p = get_object_or_404(PhotoVente, pk=pk, vente__retiree=False)
+    r = HttpResponse(bytes(p.donnees), content_type=p.type_mime)
+    r["Cache-Control"] = "private, max-age=2592000, immutable"  # une photo ne change jamais
+    r["X-Content-Type-Options"] = "nosniff"
+    return r

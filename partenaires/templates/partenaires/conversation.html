@@ -16,7 +16,7 @@
   <form method="post" class="ecrire" id="ecrire">{% csrf_token %}
     <div class="emojis" id="emojis" role="dialog" aria-label="Émoticônes" hidden></div>
     <button type="button" class="btn-emo" id="btn-emo" aria-expanded="false" aria-controls="emojis" aria-label="Émoticônes" title="Émoticônes">😊</button>
-    <textarea name="texte" id="texte" maxlength="1000" rows="1" required placeholder="Ton message…" aria-label="Ton message"></textarea>
+    <textarea name="texte" id="texte" maxlength="1000" rows="1" required placeholder="Ton message…" aria-label="Ton message">{{ texte_initial }}</textarea>
     <button class="btn">Envoyer</button>
   </form>
   <div class="erreur" id="erreur" role="alert" style="color:var(--rouge)"></div>
@@ -105,6 +105,7 @@
   if (!form) return;
   var zone = document.getElementById('texte'), erreur = document.getElementById('erreur');
   zone.addEventListener('input', function () { zone.style.height = 'auto'; zone.style.height = Math.min(zone.scrollHeight, 140) + 'px'; });
+  if (zone.value) zone.dispatchEvent(new Event('input'));
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (!zone.value.trim()) return;

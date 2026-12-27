@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
-from .models import AbonnementPush, Annonce, Blocage, Invitation, Participation, Profil, Signalement
+from .models import AbonnementPush, Annonce, Blocage, Invitation, Participation, PhotoVente, Profil, Signalement, Vente
 
 
 def lien_complet(request, code):
@@ -87,3 +87,26 @@ class BlocageAdmin(admin.ModelAdmin):
 class AbonnementPushAdmin(admin.ModelAdmin):
     list_display = ["profil", "appareil", "cree_le"]
     readonly_fields = ["profil", "endpoint", "p256dh", "auth", "appareil", "cree_le"]
+
+
+class PhotoVenteInline(admin.TabularInline):
+    model = PhotoVente
+    extra = 0
+    fields = ["apercu", "cree_le"]
+    readonly_fields = ["apercu", "cree_le"]
+
+    @admin.display(description="photo")
+    def apercu(self, obj):
+        if not obj.pk:
+            return ""
+        return format_html('<img src="{}" style="max-height:90px">', reverse("partenaires:photo_vente", args=[obj.pk]))
+
+
+@admin.register(Vente)
+class VenteAdmin(admin.ModelAdmin):
+    list_display = ["titre", "auteur", "categorie", "prix", "vendu", "retiree", "cree_le"]
+    list_filter = ["vendu", "retiree", "categorie"]
+    list_editable = ["retiree"]
+    search_fields = ["titre", "auteur__nom"]
+    readonly_fields = ["auteur", "cree_le"]
+    inlines = [PhotoVenteInline]
