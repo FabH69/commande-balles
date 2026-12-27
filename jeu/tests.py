@@ -92,3 +92,16 @@ class SuiviTennisTests(TestCase):
     def test_affichage_tension(self):
         c = Cordage(raquette=self.raq, nom="X", tension_montants=Decimal("20.0"), tension_travers=Decimal("19.5"))
         self.assertEqual(c.tension, "20/19,5 kg")
+
+    def test_derniere_raquette_proposee(self):
+        url = reverse("tennis:session_creer")
+        # Une seule raquette en service : proposée d'office.
+        self.assertEqual(self.client.get(url).context["form"].initial["raquette"], self.raq.pk)
+        autre = Raquette.objects.create(proprietaire=self.user, marque="Head", modele="Speed")
+        self.assertIsNone(self.client.get(url).context["form"].initial["raquette"])
+        Session.objects.create(joueur=self.user, date=self.j, duree=60, raquette=autre)
+        # La dernière séance n'a pas de raquette notée : on prend la dernière utilisée.
+        Session.objects.create(joueur=self.user, date=self.j + timedelta(days=2), duree=60)
+        self.assertEqual(self.client.get(url).context["form"].initial["raquette"], autre.pk)
+        self.seance(3)
+        self.assertEqual(self.client.get(url).context["form"].initial["raquette"], self.raq.pk)

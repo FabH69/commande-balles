@@ -75,6 +75,19 @@ def sessions(request):
     })
 
 
+def _derniere_raquette(user):
+    """Raquette à proposer pour une nouvelle séance : la dernière utilisée encore en service,
+    sinon la seule raquette en service s'il n'y en a qu'une."""
+    derniere = (
+        Session.objects.filter(joueur=user, raquette__active=True)
+        .order_by("-date", "-pk").values_list("raquette_id", flat=True).first()
+    )
+    if derniere:
+        return derniere
+    en_service = list(Raquette.objects.filter(proprietaire=user, active=True).values_list("pk", flat=True)[:2])
+    return en_service[0] if len(en_service) == 1 else None
+
+
 @login_required
 def session_form(request, pk=None):
     session = get_object_or_404(Session, pk=pk, joueur=request.user) if pk else None
@@ -83,11 +96,11 @@ def session_form(request, pk=None):
         derniere = Session.objects.filter(joueur=request.user).first()
         if derniere:
             initial = {
-                "raquette": derniere.raquette_id if derniere.raquette and derniere.raquette.active else None,
                 "mon_classement": derniere.mon_classement,
                 "surface": derniere.surface,
                 "lieu": derniere.lieu,
             }
+        initial["raquette"] = _derniere_raquette(request.user)
         if request.GET.get("type") == "match":
             initial["type"] = Session.Type.MATCH
     form = SessionForm(request.POST or None, instance=session, initial=initial, user=request.user)
