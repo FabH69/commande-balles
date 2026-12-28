@@ -51,3 +51,10 @@ def cle_push():
         return cle_publique()
     except ImportError:  # bibliothèque des notifications pas encore installée : la page reste utilisable
         return ""
+
+
+@register.filter
+def balles(annonce):
+    """Une balle par place à prendre : True = encore libre, False = déjà prise."""
+    libres = annonce.places_libres
+    return [i < libres for i in range(annonce.places)]
