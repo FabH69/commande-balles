@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from partenaires.models import Annonce, Invitation, Participation, Profil
+from partenaires.models import Annonce, Invitation, Participation, Profil, Vente
 
 JOUEURS = [
     ("Camille R.", "30/1", "simple", "match", ["Mer soir", "Sam matin"]),
@@ -47,6 +47,14 @@ class Command(BaseCommand):
                                        jeu=jeu, format=fmt, niveau_min=mn, niveau_max=mx, note=note)
             for k in partants:
                 Participation.objects.create(annonce=a, joueur=profils[k])
+        Vente.objects.filter(auteur__in=profils).delete()
+        for auteur, titre, cat, etat, prix, desc in [
+            (1, "Babolat Pure Drive 2021, grip 2", "raquette", "tres_bon", 70, "300 g, cordée en RPM Blast en novembre."),
+            (3, "Chaussures Asics Gel-Resolution, 43", "chaussures", "bon", 35, "Semelle terre battue, portées une saison."),
+            (4, "Sac thermobag 6 raquettes", "sac", "bon", 0, "À donner, la fermeture d'une poche est un peu dure."),
+            (6, "Bobine de cordage Luxilon 1,25 (reste ~100 m)", "cordage", "neuf", 45, ""),
+        ]:
+            Vente.objects.create(auteur=profils[auteur], titre=titre, categorie=cat, etat=etat, prix=prix, description=desc)
         inv = Invitation.objects.filter(active=True).first() or Invitation.objects.create(libelle="Lien de démo")
         self.stdout.write(self.style.SUCCESS(
             f"{len(profils)} joueurs et {len(exemples)} annonces d'exemple créés.\n"

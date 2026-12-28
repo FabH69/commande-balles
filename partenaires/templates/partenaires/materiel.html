@@ -1,0 +1,22 @@
+{% extends "partenaires/base.html" %}
+{% block titre %}Matériel · Trouver un partenaire{% endblock %}
+{% block contenu %}
+<h1>Matériel à vendre</h1>
+<div class="filtres">{% for k, t in filtres %}<a class="chip{% if filtre == k %} actif{% endif %}" href="?f={{ k }}">{{ t }}</a>{% endfor %}</div>
+{% with moi=request.profil %}
+{% for v in ventes %}
+<a class="carte article{% if v.vendu %} grise{% endif %}" href="{% url 'partenaires:vente' v.pk %}">
+  {% with ph=v.premiere_photo %}{% if ph %}<img class="vignette" src="{% url 'partenaires:photo_vente' ph.pk %}" alt="" loading="lazy">{% else %}<span class="vignette sans" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#e2ed6c"/><path d="M4.5 5.5c3.2 2.6 3.2 10.4 0 13M19.5 5.5c-3.2 2.6-3.2 10.4 0 13" fill="none" stroke="#fff" stroke-width="1.6"/></svg></span>{% endif %}{% endwith %}
+  <span class="info">
+    <b>{{ v.titre }}</b>
+    <span class="doux">{{ v.get_categorie_display }} · {{ v.get_etat_display }}</span>
+    <span class="doux">{% if v.auteur_id == moi.pk %}Ton annonce{% else %}{{ v.auteur.nom }}{% if v.auteur.club %} · {{ v.auteur.club }}{% endif %}{% endif %}</span>
+  </span>
+  <span class="prix">{% if v.vendu %}Vendu{% else %}{{ v.prix_affiche }}{% endif %}</span>
+</a>
+{% empty %}
+<div class="vide">{% if filtre == "mes" %}Tu n'as rien mis en vente.{% else %}Rien à vendre ici pour l'instant.{% endif %}<br><br><a class="btn" href="{% url 'partenaires:vendre' %}">Vendre du matériel</a></div>
+{% endfor %}
+{% if ventes %}<p style="text-align:center"><a class="btn citron" href="{% url 'partenaires:vendre' %}">Vendre du matériel</a></p>{% endif %}
+{% endwith %}
+{% endblock %}

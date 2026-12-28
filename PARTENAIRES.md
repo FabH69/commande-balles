@@ -16,6 +16,14 @@ publient des annonces de parties et y trouvent des partenaires de leur niveau.
   *Messages* pour les messages non lus. Conversation ouverte : les nouveaux messages
   arrivent seuls toutes les 8 secondes (30 s après 3 min de calme, rien quand la page
   est cachée, pour ménager l'hébergement gratuit).
+- **Matériel** : onglet *Matériel* de la barre du bas. Un joueur met en vente (ou donne)
+  raquette, cordage, chaussures, sac… avec jusqu'à 3 photos, un état et un prix. Les
+  autres filtrent par catégorie et cliquent « Écrire au vendeur » : la messagerie s'ouvre
+  avec un premier message prêt. Le vendeur marque « C'est vendu », modifie ou supprime son
+  annonce, et peut la partager sur WhatsApp. Paiement et remise se règlent entre joueurs.
+  Les photos sont réduites par le téléphone avant l'envoi (~200 Ko) et gardées dans la
+  base : rien à régler sur PythonAnywhere. Une annonce déplacée se masque dans l'admin,
+  *Annonces de matériel*, case *Retirée*.
 - **Notifications** : chaque joueur les active une fois (onglet *Messages* ou *Profil*).
   Android : avec Chrome. iPhone : il faut d'abord ajouter l'appli à l'écran d'accueil
   depuis Safari, l'appli l'explique. Firefox ne marche pas (son serveur de

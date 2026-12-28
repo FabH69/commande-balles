@@ -4,7 +4,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
-from .models import CRENEAUX, Annonce, Profil, Signalement, rang
+from .models import CRENEAUX, Annonce, Profil, Signalement, Vente, rang
 
 
 def normaliser_telephone(valeur):
@@ -113,3 +113,53 @@ class SignalementForm(forms.ModelForm):
         widgets = {"motif": forms.RadioSelect, "details": forms.Textarea(attrs={"rows": 4})}
         labels = {"motif": "Pourquoi ?", "details": "Ce qui s'est passé (facultatif)"}
         help_texts = {"details": "Seuls les responsables du club le lisent."}
+
+
+# ---------- Vente de matériel ----------
+
+PHOTOS_MAX = 3
+TAILLE_PHOTO_MAX = 4 * 1024 * 1024  # le navigateur réduit les photos avant l'envoi (~200 Ko)
+SIGNATURES = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png"}
+
+
+def type_image(debut):
+    for sig, mime in SIGNATURES.items():
+        if debut.startswith(sig):
+            return mime
+    if debut[:4] == b"RIFF" and debut[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+class VenteForm(forms.ModelForm):
+    class Meta:
+        model = Vente
+        fields = ["titre", "categorie", "etat", "prix", "description"]
+        widgets = {
+            "categorie": forms.RadioSelect, "etat": forms.RadioSelect,
+            "titre": forms.TextInput(attrs={"placeholder": "Babolat Pure Drive, grip 2", "autocomplete": "off"}),
+            "prix": forms.NumberInput(attrs={"min": 0, "max": 5000, "inputmode": "numeric", "placeholder": "40"}),
+            "description": forms.Textarea(attrs={"rows": 4}),
+        }
+
+    def clean_prix(self):
+        p = self.cleaned_data["prix"]
+        if p > 5000:
+            raise forms.ValidationError("Prix trop élevé.")
+        return p
+
+
+def lire_photos(fichiers, deja=0):
+    """Contrôle les photos envoyées. Renvoie (liste de (octets, type), erreur)."""
+    photos = []
+    for f in fichiers:
+        if deja + len(photos) >= PHOTOS_MAX:
+            return photos, f"{PHOTOS_MAX} photos au maximum."
+        if f.size > TAILLE_PHOTO_MAX:
+            return photos, "Photo trop lourde (4 Mo au maximum)."
+        octets = f.read()
+        mime = type_image(octets[:12])
+        if mime is None:
+            return photos, "Ce fichier n'est pas une photo (JPEG, PNG ou WebP)."
+        photos.append((octets, mime))
+    return photos, ""

@@ -85,7 +85,7 @@
   .deux { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
   .msg-texte { white-space:pre-wrap; background:var(--gris); border-left:3px solid var(--vert); padding:10px; margin:8px 0; font-size:.92rem; }
   /* Barre du bas */
-  nav.bas { position:fixed; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(5,1fr); background:#fff; border-top:1px solid var(--bord); z-index:5; padding-bottom:env(safe-area-inset-bottom); }
+  nav.bas { position:fixed; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(6,1fr); background:#fff; border-top:1px solid var(--bord); z-index:5; padding-bottom:env(safe-area-inset-bottom); }
   nav.bas a { display:flex; flex-direction:column; align-items:center; gap:2px; min-height:58px; justify-content:center; font-size:.75rem; color:var(--doux); text-decoration:none; }
   nav.bas a.actif { color:var(--bleu); font-weight:600; }
   nav.bas svg { width:22px; height:22px; }
@@ -142,6 +142,24 @@
   .ecrire { background:var(--bleu); }
   .ecrire .btn { background:var(--citron); border-color:var(--citron); color:var(--bleu-fonce); }
   .moi b { white-space:nowrap; }
+  /* Matériel à vendre */
+  a.carte.article { display:flex; gap:12px; align-items:center; text-decoration:none; color:inherit; }
+  .article .info { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .article .info b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .vignette { flex:none; width:72px; height:72px; object-fit:cover; background:var(--bleu-clair); }
+  .vignette.sans { display:grid; place-items:center; color:var(--bleu); }
+  .vignette.sans svg { width:34px; height:34px; }
+  .prix { flex:none; background:var(--citron); color:var(--bleu-fonce); font-family:"Rubik",system-ui,sans-serif; font-weight:800; padding:4px 10px; border-radius:12px; white-space:nowrap; }
+  .prix-gros { font-size:1.05rem; }
+  .photos { display:flex; gap:8px; overflow-x:auto; scroll-snap-type:x mandatory; margin:-4px -4px 10px; padding:4px; }
+  .photos img { flex:none; width:100%; max-height:360px; object-fit:contain; background:var(--gris); scroll-snap-align:center; }
+  .photos img:only-child { width:100%; }
+  .photos:has(img + img) img { width:86%; }
+  .photos-edit, .apercus { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0; }
+  .photos-edit label { display:flex; flex-direction:column; gap:4px; font-size:.85rem; }
+  .photos-edit img, .apercus img { width:84px; height:84px; object-fit:cover; }
+  nav.bas a { font-size:.7rem; }
+  .btn.citron { background:var(--citron); border-color:var(--citron); color:var(--bleu-fonce); }
   @media (max-width:400px) { header { gap:10px; } .logo { font-size:1.3rem; } }
   #erreur { color:#ffb4a8 !important; }
 </style>
@@ -164,6 +182,7 @@
   <a href="{% url 'partenaires:accueil' %}" class="{% if v == 'accueil' or v == 'annonce' %}actif{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Annonces</a>
   <a href="{% url 'partenaires:joueurs' %}" class="{% if v == 'joueurs' %}actif{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.3 0 4 1.5 4.6 4"/></svg>Joueurs</a>
   <a href="{% url 'partenaires:publier' %}" class="plus {% if v == 'publier' %}actif{% endif %}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i>Publier</a>
+  <a href="{% url 'partenaires:materiel' %}" class="{% if v == 'materiel' or v == 'vente' or v == 'vendre' or v == 'modifier_vente' %}actif{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>Matériel</a>
   {% load partenaires_extras %}{% nb_non_lus user as nl %}
   <a href="{% url 'partenaires:messagerie' %}" class="{% if v == 'messagerie' or v == 'conversation' or v == 'signaler' %}actif{% endif %}"{% if nl %} aria-label="Messages, {{ nl }} non lu{{ nl|pluralize }}"{% endif %}><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>{% if nl %}<span class="pastille" id="pastille-nav">{{ nl }}</span>{% endif %}</span>Messages</a>
   <a href="{% url 'partenaires:profil' %}" class="{% if v == 'profil' %}actif{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Profil</a>
